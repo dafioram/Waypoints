@@ -1,0 +1,3440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5K Band Progression Planner — Waypoints</title>
+  <link rel="stylesheet" href="../../assets/page.css" />
+  <script type="application/json" id="page-meta">
+  {
+    "title": "5K Band Progression Planner",
+    "description": "Build a week-by-week 5K training plan from your current 5K time and weekly volume using a 7-band progression model, with projected times, lap splits for any track or loop length, A/B race scheduling, optional taper, and Markdown/CSV export.",
+    "tags": ["running", "calculator", "planner", "training"],
+    "date": "2026-11-29"
+  }
+  </script>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & OFFLINE-FIRST DARK THEME (ZERO EXTERNAL DEPENDENCIES)
+       ========================================================================= */
+    :root {
+      --bg-base: #090d16;
+      --bg-surface: #111827;
+      --bg-elevated: #182235;
+      --bg-input: #0c1220;
+      --border: #24324a;
+      --border-strong: #344768;
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --cyan: #22d3ee;
+      --cyan-bg: rgba(34, 211, 238, 0.13);
+      --cyan-border: rgba(34, 211, 238, 0.35);
+
+      --emerald: #34d399;
+      --emerald-bg: rgba(52, 211, 153, 0.13);
+      --emerald-border: rgba(52, 211, 153, 0.35);
+
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.13);
+      --amber-border: rgba(251, 191, 36, 0.35);
+
+      --rose: #fb7185;
+      --rose-bg: rgba(251, 113, 133, 0.14);
+      --rose-border: rgba(251, 113, 133, 0.38);
+
+      --violet: #a78bfa;
+      --violet-bg: rgba(167, 139, 250, 0.14);
+      --violet-border: rgba(167, 139, 250, 0.38);
+
+      --blue: #60a5fa;
+      --blue-bg: rgba(96, 165, 250, 0.14);
+      --blue-border: rgba(96, 165, 250, 0.35);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+    /* =========================================================================
+       LAYOUT & HEADER
+       ========================================================================= */
+    .container {
+      width: 100%;
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    @media (min-width: 768px) {
+      .container { padding: 0 24px; }
+    }
+
+    header.app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 13, 22, 0.90);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #06b6d4, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #04131c;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(6, 182, 212, 0.25);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .version-pill {
+      font-size: 0.68rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--cyan-bg);
+      color: var(--cyan);
+      border: 1px solid var(--cyan-border);
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* =========================================================================
+       BUTTONS, SEGMENTED CONTROLS & INPUTS
+       ========================================================================= */
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 36px;
+    }
+    .btn:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+    }
+    .btn-primary {
+      background: var(--cyan);
+      border-color: var(--cyan);
+      color: #06131f;
+      font-weight: 700;
+    }
+    .btn-primary:hover {
+      background: #67e8f9;
+      border-color: #67e8f9;
+    }
+    .btn-danger {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.3);
+    }
+    .btn-danger:hover {
+      background: rgba(251, 113, 133, 0.14);
+      border-color: var(--rose);
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      min-height: 30px;
+      border-radius: 8px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .segmented button:hover { color: var(--text-primary); }
+    .segmented button.active {
+      background: var(--cyan);
+      color: #05131e;
+      font-weight: 700;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input-box, select.input-box {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .input-box:focus {
+      border-color: var(--cyan);
+    }
+
+    /* MM:SS paired input */
+    .mmss-box {
+      display: flex;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      transition: border-color 0.15s ease;
+    }
+    .mmss-box:focus-within {
+      border-color: var(--cyan);
+    }
+    .mmss-box input {
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .mmss-sep {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+    .mmss-unit {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-left: 6px;
+      white-space: nowrap;
+    }
+
+    /* Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid var(--bg-base);
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.3);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid var(--bg-base);
+    }
+
+    /* =========================================================================
+       CARDS & GRID SECTIONS
+       ========================================================================= */
+    main {
+      padding: 20px 0 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .card-sub {
+      margin: 2px 0 0;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 1024px) {
+      .top-grid { grid-template-columns: 420px 1fr; }
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .day-pill {
+      padding: 8px 0;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .day-pill:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .day-pill.active {
+      background: var(--cyan-bg);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* =========================================================================
+       NEW: CUSTOM LAP LENGTH BOX & PRESETS
+       ========================================================================= */
+    .lap-config-box {
+      background: linear-gradient(180deg, rgba(34, 211, 238, 0.06), rgba(12, 18, 32, 0.9));
+      border: 1px solid var(--cyan-border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lap-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lap-presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .lap-preset-btn {
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .lap-preset-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+    .lap-preset-btn.active {
+      background: var(--cyan);
+      border-color: var(--cyan);
+      color: #05131e;
+    }
+
+    .lap-conv-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .lap-conv-chip {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .lap-conv-chip .lbl {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .lap-conv-chip .val {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--cyan);
+      margin-top: 1px;
+    }
+
+    /* Right Dashboard Stack */
+    .dashboard-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (min-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .kpi-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+    .kpi-value {
+      margin-top: 6px;
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .kpi-sub {
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    /* Milestone Banner */
+    .milestone-banner {
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      background: linear-gradient(95deg, rgba(16, 185, 129, 0.14), rgba(17, 24, 39, 0.95) 55%, rgba(34, 211, 238, 0.12));
+      border: 1px solid var(--emerald-border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* =========================================================================
+       BADGES & TAGS
+       ========================================================================= */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-cyan { background: var(--cyan-bg); color: var(--cyan); border-color: var(--cyan-border); }
+    .badge-emerald { background: var(--emerald-bg); color: var(--emerald); border-color: var(--emerald-border); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+    .badge-rose { background: var(--rose-bg); color: var(--rose); border-color: var(--rose-border); }
+    .badge-violet { background: var(--violet-bg); color: var(--violet); border-color: var(--violet-border); }
+    .badge-blue { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-border); }
+    .badge-muted { background: rgba(100, 116, 139, 0.15); color: var(--text-secondary); border-color: rgba(100, 116, 139, 0.3); }
+
+    /* Prominent Lap Split Badge inside Day Cards */
+    .lap-split-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(34, 211, 238, 0.10);
+      border: 1px solid rgba(34, 211, 238, 0.32);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      font-weight: 700;
+      line-height: 1.3;
+      width: 100%;
+    }
+    .lap-split-pill.pill-amber {
+      background: rgba(251, 191, 36, 0.11);
+      border-color: rgba(251, 191, 36, 0.36);
+      color: var(--amber);
+    }
+    .lap-split-pill.pill-rose {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.38);
+      color: var(--rose);
+    }
+    .lap-split-pill.pill-emerald {
+      background: rgba(52, 211, 153, 0.11);
+      border-color: rgba(52, 211, 153, 0.36);
+      color: var(--emerald);
+    }
+    .lap-split-pill.pill-violet {
+      background: rgba(167, 139, 250, 0.12);
+      border-color: rgba(167, 139, 250, 0.38);
+      color: var(--violet);
+    }
+
+    /* =========================================================================
+       TABLES (LAP SPLIT REFERENCE & 7-BAND MATRIX)
+       ========================================================================= */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 640px;
+      font-size: 0.78rem;
+    }
+    table.data-table th {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.69rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+    table.data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(36, 50, 74, 0.65);
+      vertical-align: middle;
+    }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tr.row-highlight {
+      background: rgba(34, 211, 238, 0.06);
+    }
+
+    .mini-bar {
+      height: 7px;
+      width: 100%;
+      min-width: 90px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: var(--bg-base);
+    }
+
+    /* =========================================================================
+       CHARTS SECTION
+       ========================================================================= */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 1024px) {
+      .charts-grid { grid-template-columns: 7fr 5fr; }
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      min-height: 270px;
+    }
+    .chart-wrap svg {
+      width: 100%;
+      height: 270px;
+      display: block;
+      overflow: visible;
+      user-select: none;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      z-index: 20;
+      pointer-events: none;
+      background: rgba(9, 13, 22, 0.96);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+      font-size: 0.74rem;
+      min-width: 195px;
+      display: none;
+    }
+
+    /* =========================================================================
+       CUSTOM RACES MANAGER
+       ========================================================================= */
+    .race-form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      padding: 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+    }
+    @media (min-width: 768px) {
+      .race-form-grid {
+        grid-template-columns: 2fr 1.2fr 1.3fr 1fr 1.4fr auto;
+        align-items: end;
+      }
+    }
+
+    .race-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 768px) {
+      .race-list { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 1200px) {
+      .race-list { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .race-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .race-item.race-a { border-left: 3px solid var(--amber); }
+    .race-item.race-b { border-left: 3px solid var(--violet); }
+
+    /* =========================================================================
+       WEEKLY SCHEDULE & PROGRESS BAR
+       ========================================================================= */
+    .progress-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #06b6d4, #34d399);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .weeks-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .week-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+    .week-card.has-upgrade { border-color: var(--emerald-border); }
+    .week-card.has-arace { border-color: var(--amber-border); }
+
+    .week-summary-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .week-summary-btn:hover {
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .week-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .week-num-box {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 4px 9px;
+      border-radius: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .week-dates {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .week-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-left: auto;
+    }
+
+    .week-chevron {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: transform 0.18s ease, color 0.15s ease;
+      flex-shrink: 0;
+    }
+    .week-chevron.open {
+      transform: rotate(180deg);
+      color: var(--cyan);
+    }
+
+    .week-body {
+      border-top: 1px solid var(--border);
+      background: rgba(9, 13, 22, 0.45);
+      padding: 14px 16px 16px;
+    }
+
+    .week-paces-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(36, 50, 74, 0.65);
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+    }
+
+    .days-schedule-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 640px) {
+      .days-schedule-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 1200px) {
+      .days-schedule-grid { grid-template-columns: repeat(7, 1fr); }
+    }
+
+    .day-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .day-card.is-rest {
+      background: rgba(12, 18, 32, 0.65);
+      opacity: 0.78;
+    }
+    .day-card.is-done {
+      background: rgba(16, 185, 129, 0.08);
+      border-color: var(--emerald-border);
+    }
+    .day-card.is-arace {
+      border-color: var(--amber);
+      background: rgba(251, 191, 36, 0.08);
+    }
+    .day-card.is-brace {
+      border-color: var(--violet);
+      background: rgba(167, 139, 250, 0.08);
+    }
+
+    .day-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .day-title {
+      margin: 6px 0 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+    .day-card.is-done .day-title {
+      text-decoration: line-through;
+      color: var(--text-secondary);
+    }
+    .day-desc {
+      margin: 6px 0 0;
+      font-size: 0.71rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .day-footer {
+      padding-top: 8px;
+      border-top: 1px solid rgba(36, 50, 74, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.71rem;
+    }
+
+    .check-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      margin: -4px;
+      cursor: pointer;
+    }
+    .check-wrap input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--emerald);
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       MODAL & TOASTS
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(3, 7, 15, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      max-width: 440px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .toast-stack {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: var(--bg-elevated);
+      border: 1px solid var(--cyan-border);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+      transition: all 0.25s ease;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 36px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hidden { display: none !important; }
+    .text-cyan { color: var(--cyan); }
+    .text-emerald { color: var(--emerald); }
+    .text-amber { color: var(--amber); }
+    .text-rose { color: var(--rose); }
+    .text-violet { color: var(--violet); }
+    .text-blue { color: var(--blue); }
+    .text-muted { color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <a class="kb-topbar" href="../../index.html">← Waypoints</a>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <!-- Reset Confirmation Modal (No browser alert/confirm) -->
+  <div id="reset-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal-card">
+      <h3 id="reset-modal-title" style="margin:0 0 8px; font-size:1.05rem;">Reset Progress or Full Plan</h3>
+      <p style="margin:0 0 18px; color:var(--text-secondary); font-size:0.82rem;">
+        Choose whether to clear only your completed workout checkmarks or reset all settings (including lap length, custom races, and checkmarks) back to defaults.
+      </p>
+      <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px;">
+        <button id="modal-cancel-btn" class="btn">Cancel</button>
+        <button id="modal-clear-checks-btn" class="btn">Reset Progress Only</button>
+        <button id="modal-full-reset-btn" class="btn btn-danger">Full Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>5K Band Progression Planner <span class="version-pill">v3</span></h1>
+          <p>7-Band engine • Custom track/loop lap splits • A/B races • 100% offline</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="segmented" role="group" aria-label="Distance Units">
+          <button id="unit-mi-btn" class="active">Miles (mi)</button>
+          <button id="unit-km-btn">Kilometers (km)</button>
+        </div>
+        <button id="export-md-btn" class="btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export .MD
+        </button>
+        <button id="export-csv-btn" class="btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export .CSV
+        </button>
+        <button id="open-reset-btn" class="btn btn-danger">Reset Progress</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- =====================================================================
+         TOP SECTION: CONFIGURATION + LIVE DASHBOARD & LAP SPLIT REFERENCE
+         ===================================================================== -->
+    <section class="top-grid">
+
+      <!-- Configuration Card -->
+      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card-header" style="margin-bottom:0;">
+          <div>
+            <h2 class="card-title">Plan Configuration</h2>
+            <p class="card-sub">Live-synced paces, calendar dates &amp; custom loop</p>
+          </div>
+          <span id="config-band-badge" class="badge badge-cyan">B3</span>
+        </div>
+
+        <!-- Synced Current 5K Time & Pace -->
+        <div class="two-col">
+          <div class="field-group">
+            <label class="field-label">Current 5K Time</label>
+            <div class="mmss-box">
+              <input id="time-min" type="number" min="13" max="45" value="24" aria-label="5K Minutes" />
+              <span class="mmss-sep">:</span>
+              <input id="time-sec" type="number" min="0" max="59" value="00" aria-label="5K Seconds" />
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Current 5K Pace</label>
+            <div class="mmss-box">
+              <input id="pace-min" type="number" min="2" max="15" value="7" aria-label="Pace Minutes" />
+              <span class="mmss-sep">:</span>
+              <input id="pace-sec" type="number" min="0" max="59" value="43" aria-label="Pace Seconds" />
+              <span id="pace-unit-lbl" class="mmss-unit">/mi</span>
+            </div>
+          </div>
+        </div>
+        <div id="fitness-error" class="text-rose hidden" style="font-size:0.72rem; margin-top:-8px;"></div>
+
+        <!-- Start Date + Duration Number -->
+        <div class="two-col">
+          <div class="field-group">
+            <label for="start-date-input" class="field-label"><span>Plan Start (Mon)</span></label>
+            <input id="start-date-input" type="date" class="input-box mono" />
+          </div>
+          <div class="field-group">
+            <label for="duration-num" class="field-label"><span>Duration (8–26 wks)</span></label>
+            <input id="duration-num" type="number" min="8" max="26" value="16" class="input-box mono" />
+          </div>
+        </div>
+
+        <!-- Duration Slider -->
+        <div class="field-group" style="margin-top:-4px;">
+          <input id="duration-slider" type="range" min="8" max="26" step="1" value="16" aria-label="Duration slider" />
+          <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--text-muted);" class="mono">
+            <span>8 wks (2 mo)</span>
+            <span id="duration-months-lbl">~3.7 months</span>
+            <span>26 wks (6 mo)</span>
+          </div>
+        </div>
+
+        <!-- Starting Weekly Volume -->
+        <div class="field-group">
+          <label for="volume-slider" class="field-label">
+            <span>Starting Weekly Volume</span>
+            <span class="mono" style="color:var(--text-primary); font-weight:700;"><span id="volume-val-lbl">15</span> <span class="unit-lbl">mi</span>/wk</span>
+          </label>
+          <input id="volume-slider" type="range" min="8" max="40" step="1" value="15" />
+          <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--text-muted);" class="mono">
+            <span id="vol-min-lbl">8 mi</span>
+            <span id="vol-mid-lbl">24 mi</span>
+            <span id="vol-max-lbl">40 mi</span>
+          </div>
+        </div>
+
+        <!-- Running Days / Week -->
+        <div class="field-group">
+          <label class="field-label">Running Days / Week</label>
+          <div class="days-grid" id="days-selector">
+            <button type="button" class="day-pill" data-days="3">3d</button>
+            <button type="button" class="day-pill active" data-days="4">4d</button>
+            <button type="button" class="day-pill" data-days="5">5d</button>
+            <button type="button" class="day-pill" data-days="6">6d</button>
+          </div>
+        </div>
+
+        <!-- Optional End-of-Plan Taper -->
+        <div class="field-group">
+          <label for="taper-select" class="field-label">
+            <span>End-of-Plan Taper</span>
+            <span style="font-size:0.68rem; color:var(--emerald);">Optional</span>
+          </label>
+          <select id="taper-select" class="input-box">
+            <option value="none">None (Continuous Block)</option>
+            <option value="1wk">1-Week Mini-Taper</option>
+            <option value="2wk">2-Week Peak Taper</option>
+          </select>
+          <span id="taper-hint" style="font-size:0.71rem; color:var(--text-muted);">
+            Builds continuously without cutting final weeks—ideal for multi-block progression or custom A-Races.
+          </span>
+        </div>
+
+        <!-- NEW: CUSTOM TRACK / LOOP LAP LENGTH SECTION -->
+        <div class="lap-config-box">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <label for="lap-length-input" style="font-size:0.76rem; font-weight:700; color:var(--cyan);">
+              Track / Loop Lap Length (meters)
+            </label>
+            <span class="badge badge-cyan mono" id="lap-active-badge">400m</span>
+          </div>
+
+          <div class="lap-input-row">
+            <input id="lap-length-input" type="number" min="50" max="5000" step="1" value="400" class="input-box mono" style="font-weight:700; font-size:0.95rem;" aria-label="Track or loop lap length in meters" />
+            <span class="mono" style="font-size:0.78rem; color:var(--text-secondary); white-space:nowrap;">meters / lap</span>
+          </div>
+          <div id="lap-error" class="text-rose hidden" style="font-size:0.7rem;">Enter a lap length between 50m and 5000m.</div>
+
+          <!-- Quick Presets -->
+          <div class="lap-presets" id="lap-presets">
+            <button type="button" class="lap-preset-btn" data-lap="200">200m</button>
+            <button type="button" class="lap-preset-btn" data-lap="300">300m</button>
+            <button type="button" class="lap-preset-btn active" data-lap="400">400m Std</button>
+            <button type="button" class="lap-preset-btn" data-lap="500">500m</button>
+            <button type="button" class="lap-preset-btn" data-lap="800">800m</button>
+            <button type="button" class="lap-preset-btn" data-lap="1000">1000m</button>
+          </div>
+
+          <!-- Instant Loop Conversions -->
+          <div class="lap-conv-grid">
+            <div class="lap-conv-chip">
+              <div class="lbl">5K Laps</div>
+              <div id="conv-5k" class="val">12.50</div>
+            </div>
+            <div class="lap-conv-chip">
+              <div class="lbl">1 km Laps</div>
+              <div id="conv-1k" class="val">2.50</div>
+            </div>
+            <div class="lap-conv-chip">
+              <div class="lbl">1 mi Laps</div>
+              <div id="conv-1mi" class="val">4.02</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: KPIs, Custom Lap Split & Pacing Reference Card, Upgrade Banner -->
+      <div class="dashboard-stack">
+        <!-- KPI Row -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Projected 5K</span>
+            <div id="kpi-end-time" class="kpi-value mono">22:02</div>
+            <div class="kpi-sub mono">Start: <span id="kpi-start-time">24:00</span></div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Time Dropped</span>
+            <div id="kpi-drop" class="kpi-value mono text-emerald">-1:58</div>
+            <div id="kpi-pace-drop" class="kpi-sub mono text-emerald">-0:38 /mi</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Peak Volume</span>
+            <div class="kpi-value mono text-cyan"><span id="kpi-peak-vol">26.0</span> <span class="unit-lbl" style="font-size:0.85rem; color:var(--text-secondary);">mi</span></div>
+            <div id="kpi-vol-delta" class="kpi-sub mono">+73% aerobic build</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Band Progression</span>
+            <div id="kpi-band-path" class="kpi-value text-amber" style="font-size:1.25rem;">B3 → B4</div>
+            <div id="kpi-band-count" class="kpi-sub">1 band upgrade</div>
+          </div>
+        </div>
+
+        <!-- NEW: CUSTOM LAP SPLIT & PACING REFERENCE CARD -->
+        <div class="card">
+          <div class="card-header" style="margin-bottom:12px;">
+            <div>
+              <h2 class="card-title">Custom Lap Split &amp; Pacing Reference (<span id="ref-lap-title" class="text-cyan mono">400m</span> Lap)</h2>
+              <p class="card-sub">
+                Driven by <strong id="ref-fitness-summary" class="mono text-primary">Week 1 • 24:00 5K</strong> — updates live with lap length &amp; fitness
+              </p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <div class="segmented" id="ref-mode-toggle">
+                <button data-ref="current" class="active">Current (Wk 1)</button>
+                <button data-ref="final">Projected Final</button>
+                <button data-ref="week">Pick Week</button>
+              </div>
+              <select id="ref-week-select" class="input-box mono hidden" style="width:auto; padding:5px 10px; font-size:0.74rem;"></select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table" style="min-width:560px;">
+              <thead>
+                <tr>
+                  <th>Training Zone</th>
+                  <th>Target Pace (<span class="unit-lbl">mi</span>)</th>
+                  <th>Target Lap Time (<span id="ref-lap-col" class="mono">400m</span>)</th>
+                  <th>Effort / Speed Cue</th>
+                </tr>
+              </thead>
+              <tbody id="lap-ref-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Band Upgrade & Race Milestones Banner -->
+        <div id="milestone-banner" class="milestone-banner"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         CHARTS SECTION: DUAL-AXIS PROGRESSION + INTENSITY MIX
+         ===================================================================== -->
+    <section class="charts-grid">
+
+      <!-- Chart 1: Dual-Axis Progression -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <h2 class="card-title">Projected 5K Time vs. Weekly Volume</h2>
+            <p class="card-sub">Hover or tap any week to inspect time, volume, band upgrades, and custom races</p>
+          </div>
+          <span id="plan-date-span" class="badge badge-muted mono">Nov 30 – Mar 21</span>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--cyan); border-radius:50%;"></span>5K Time</span>
+          <span class="legend-item"><span class="legend-dot" style="background:rgba(34,211,238,0.45);"></span>Build Vol</span>
+          <span class="legend-item"><span class="legend-dot" style="background:rgba(52,211,153,0.5);"></span>Deload</span>
+          <span class="legend-item"><span class="legend-dot" style="background:rgba(251,191,36,0.5);"></span>Taper</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--emerald); border-radius:50%;"></span>Band Upgrade</span>
+          <span class="legend-item"><span style="color:var(--amber); font-weight:800;">★</span>A-Race</span>
+          <span class="legend-item"><span style="color:var(--violet); font-weight:800;">⚑</span>B-Race</span>
+        </div>
+        <div id="chart1-wrap" class="chart-wrap">
+          <svg id="chart1-svg"></svg>
+          <div id="chart1-tooltip" class="chart-tooltip"></div>
+        </div>
+      </div>
+
+      <!-- Chart 2: Intensity Mix -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <h2 class="card-title">Intensity Distribution Mix</h2>
+            <p class="card-sub">Zone 2 base dominance vs. Threshold &amp; VO2 Max expansion</p>
+          </div>
+          <div class="segmented">
+            <button id="mix-week-btn" class="active">By Plan Week</button>
+            <button id="mix-band-btn">By Band</button>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--cyan);"></span>Zone 2 Easy</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--amber);"></span>Threshold</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--rose);"></span>VO2 / Speed</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--emerald);"></span>Strides</span>
+        </div>
+        <div id="chart2-wrap" class="chart-wrap">
+          <svg id="chart2-svg"></svg>
+          <div id="chart2-tooltip" class="chart-tooltip"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         CUSTOM RACES MANAGER (A-RACES & B-RACES)
+         ===================================================================== -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Custom Races Manager (A-Races &amp; B-Races)</h2>
+          <p class="card-sub">
+            <strong>B-Race / Tune-Up:</strong> Replaces primary quality workout + pre-race shakeout, keeping volume intact.
+            <strong>A-Race / Peak:</strong> Injects a localized 5–7 day mini-taper (~25–30% volume cut) + post-race recovery.
+          </p>
+        </div>
+        <div class="segmented" role="group" aria-label="Race Scheduling Mode">
+          <button id="race-mode-date-btn" class="active">Pick Date</button>
+          <button id="race-mode-week-btn">Pick Week + Day</button>
+        </div>
+      </div>
+
+      <form id="race-form" class="race-form-grid">
+        <div class="field-group">
+          <label for="race-name" class="field-label">Race Name</label>
+          <input id="race-name" type="text" class="input-box" placeholder="e.g. Saturday Parkrun 5K" required />
+        </div>
+
+        <!-- Date Mode Input -->
+        <div id="race-date-field" class="field-group">
+          <label for="race-date" class="field-label">Race Date</label>
+          <input id="race-date" type="date" class="input-box mono" />
+        </div>
+
+        <!-- Week + Day Mode Input -->
+        <div id="race-week-field" class="field-group hidden">
+          <label class="field-label">Week &amp; Day</label>
+          <div style="display:flex; gap:6px;">
+            <select id="race-week-select" class="input-box mono" style="padding:9px 8px;"></select>
+            <select id="race-day-select" class="input-box" style="padding:9px 8px;">
+              <option value="0">Mon</option>
+              <option value="1">Tue</option>
+              <option value="2">Wed</option>
+              <option value="3">Thu</option>
+              <option value="4">Fri</option>
+              <option value="5" selected>Sat</option>
+              <option value="6">Sun</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="race-distance" class="field-label">Distance</label>
+          <select id="race-distance" class="input-box">
+            <option value="5K">5K</option>
+            <option value="10K">10K</option>
+            <option value="1 Mile">1 Mile</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="race-priority" class="field-label">Priority</label>
+          <select id="race-priority" class="input-box">
+            <option value="B">B-Race / Tune-Up</option>
+            <option value="A">A-Race / Peak</option>
+          </select>
+        </div>
+
+        <div class="field-group" style="font-size:0.71rem; color:var(--text-secondary);" id="race-preview-slot">
+          <span class="mono">Maps to Wk 6 • Sat</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary">+ Add Race</button>
+      </form>
+
+      <div id="race-list" class="race-list"></div>
+    </section>
+
+    <!-- =====================================================================
+         COLLAPSIBLE 7-BAND REFERENCE MATRIX
+         ===================================================================== -->
+    <section class="card">
+      <div class="card-header" style="margin-bottom:0;">
+        <div>
+          <h2 class="card-title">7-Band Physiological Progression Matrix</h2>
+          <p class="card-sub">Granular performance bands smoothly transition from pure Zone 2 volume to Threshold and VO2 Max sharpening.</p>
+        </div>
+        <button id="toggle-matrix-btn" class="btn btn-sm">Hide Band Matrix</button>
+      </div>
+      <div id="band-matrix-body" style="margin-top:14px;">
+        <div class="table-wrap">
+          <table class="data-table" style="min-width:760px;">
+            <thead>
+              <tr>
+                <th>Band</th>
+                <th>5K Window</th>
+                <th>Target Volume</th>
+                <th>Intensity Split (Z2 / Thr / VO2 / Str)</th>
+                <th>Primary Workout Focus</th>
+                <th>Plan Status</th>
+              </tr>
+            </thead>
+            <tbody id="band-matrix-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         WEEK-BY-WEEK SCHEDULE WITH INLINE LAP SPLITS & PROGRESS TRACKER
+         ===================================================================== -->
+    <section style="display:flex; flex-direction:column; gap:14px;">
+      <div class="card" style="padding:16px 18px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
+          <div>
+            <h2 class="card-title">Weekly Training Schedule &amp; Lap Splits</h2>
+            <p class="card-sub">Every workout displays target splits calibrated to that week's projected 5K fitness and your <strong id="sched-lap-lbl" class="mono text-cyan">400m</strong> loop.</p>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <div class="segmented" id="week-filters">
+              <button data-filter="all" class="active">All</button>
+              <button data-filter="upgrades">Upgrades</button>
+              <button data-filter="races">Races</button>
+              <button data-filter="recovery">Deload / Taper</button>
+            </div>
+            <button id="toggle-all-weeks-btn" class="btn btn-sm">Expand All</button>
+          </div>
+        </div>
+
+        <!-- Overall Completion Progress Bar -->
+        <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.74rem; margin-bottom:6px;">
+          <span class="text-muted">Overall Plan Completion</span>
+          <span id="progress-text" class="mono text-emerald" style="font-weight:700;">0 / 0 runs (0%)</span>
+        </div>
+        <div class="progress-bar-track">
+          <div id="progress-bar-fill" class="progress-bar-fill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="weeks-container" class="weeks-stack"></div>
+    </section>
+
+  </main>
+
+  <footer class="container">
+    <span>5K Band Progression Planner v3 • Zero external CDNs • Local browser persistence enabled</span>
+    <span>7-Band adaptive model • Custom loop lap-split engine • Optional taper &amp; A/B races</span>
+  </footer>
+
+  <script>
+    /* =========================================================================
+       5K BAND PROGRESSION PLANNER v3 — ENGINE, LAP SPLITS, RACES & CHARTS
+       ========================================================================= */
+    (function () {
+      'use strict';
+
+      const METERS_PER_MI = 1609.344;
+      const KM_PER_MI = 1.609344;
+      const FIVE_K_MI = 5000 / METERS_PER_MI; // 3.106856 mi
+      const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      const STORAGE_KEY = 'waypoints:5k-band-progression-planner';
+
+      /* -----------------------------------------------------------------------
+         1. 7-BAND PHYSIOLOGICAL PROGRESSION MODEL
+         ----------------------------------------------------------------------- */
+      const BANDS = [
+        {
+          id: 1, short: 'B1', name: 'Foundation', rangeLabel: '> 27:00',
+          minSec: 1620, maxSec: 9999,
+          color: '#38bdf8', badgeClass: 'badge-cyan',
+          targetVolMi: [10, 18],
+          split: { easy: 95, threshold: 0, vo2: 0, strides: 5 },
+          focus: 'Pure aerobic consistency, Zone 2 durability, and gentle 20s form strides.'
+        },
+        {
+          id: 2, short: 'B2', name: 'Base Builder', rangeLabel: '25:00 – 27:00',
+          minSec: 1500, maxSec: 1620,
+          color: '#60a5fa', badgeClass: 'badge-blue',
+          targetVolMi: [14, 22],
+          split: { easy: 90, threshold: 0, vo2: 0, strides: 10 },
+          focus: 'Expanding aerobic base with relaxed strides and light aerobic surges.'
+        },
+        {
+          id: 3, short: 'B3', name: 'Aerobic Development', rangeLabel: '23:00 – 25:00',
+          minSec: 1380, maxSec: 1500,
+          color: '#22d3ee', badgeClass: 'badge-cyan',
+          targetVolMi: [18, 26],
+          split: { easy: 85, threshold: 10, vo2: 0, strides: 5 },
+          focus: 'Introduces aerobic steady-state / tempo runs alongside growing long runs.'
+        },
+        {
+          id: 4, short: 'B4', name: 'Threshold Bridge', rangeLabel: '21:30 – 23:00',
+          minSec: 1290, maxSec: 1380,
+          color: '#34d399', badgeClass: 'badge-emerald',
+          targetVolMi: [22, 32],
+          split: { easy: 80, threshold: 15, vo2: 0, strides: 5 },
+          focus: 'Weekly Lactate Threshold (cruise intervals & 20-min tempo) + aerobic volume.'
+        },
+        {
+          id: 5, short: 'B5', name: 'Sub-21 Push', rangeLabel: '20:00 – 21:30',
+          minSec: 1200, maxSec: 1290,
+          color: '#fbbf24', badgeClass: 'badge-amber',
+          targetVolMi: [26, 38],
+          split: { easy: 78, threshold: 14, vo2: 8, strides: 0 },
+          focus: 'Pairs Threshold sessions with VO2 Max repeats (600m–800m @ 5K pace).'
+        },
+        {
+          id: 6, short: 'B6', name: 'Sub-20 Sharpening', rangeLabel: '19:00 – 20:00',
+          minSec: 1140, maxSec: 1200,
+          color: '#fb7185', badgeClass: 'badge-rose',
+          targetVolMi: [32, 45],
+          split: { easy: 75, threshold: 13, vo2: 12, strides: 0 },
+          focus: 'Structured VO2 Max (800m–1000m repeats), Threshold cruise, and 5K sharpening.'
+        },
+        {
+          id: 7, short: 'B7', name: 'Competitive', rangeLabel: '< 19:00',
+          minSec: 0, maxSec: 1140,
+          color: '#a78bfa', badgeClass: 'badge-violet',
+          targetVolMi: [38, 55],
+          split: { easy: 75, threshold: 12, vo2: 13, strides: 0 },
+          focus: 'High aerobic volume + race-specific 1000m–1600m reps and sustained threshold.'
+        }
+      ];
+
+      function getBandForTime(sec) {
+        for (let i = 0; i < BANDS.length; i++) {
+          if (sec > BANDS[i].minSec) return BANDS[i];
+        }
+        return BANDS[BANDS.length - 1];
+      }
+
+      /* -----------------------------------------------------------------------
+         2. DATE UTILITIES (LOCAL TIMEZONE SAFE)
+         ----------------------------------------------------------------------- */
+      function getNextMondayISO() {
+        const now = new Date();
+        const day = now.getDay();
+        const daysUntilMon = day === 1 ? 0 : ((8 - day) % 7 || 7);
+        const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilMon);
+        return toISODate(mon);
+      }
+
+      function parseISODate(isoStr) {
+        if (!isoStr || typeof isoStr !== 'string') return new Date();
+        const parts = isoStr.split('-').map(Number);
+        if (parts.length !== 3) return new Date();
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function toISODate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function snapToMondayISO(isoStr) {
+        const d = parseISODate(isoStr);
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+        return toISODate(mon);
+      }
+
+      function addDays(dateObj, days) {
+        return new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() + days);
+      }
+
+      function formatShortDate(d) {
+        return `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
+      }
+
+      /* -----------------------------------------------------------------------
+         3. STATE & LOCALSTORAGE PERSISTENCE
+         ----------------------------------------------------------------------- */
+      function getDefaultState() {
+        return {
+          unit: 'mi',
+          start5kSec: 1440,            // 24:00
+          durationWeeks: 16,
+          startDateISO: getNextMondayISO(),
+          startVolumeMi: 15,
+          daysPerWeek: 4,              // Default 4 days/week
+          taperMode: 'none',           // 'none' | '1wk' | '2wk'
+          lapLengthM: 400,             // Custom Track / Loop length in meters
+          refMode: 'current',          // 'current' | 'final' | 'week'
+          refWeekNum: 1,
+          mixView: 'week',             // 'week' | 'band'
+          weekFilter: 'all',           // 'all' | 'upgrades' | 'races' | 'recovery'
+          raceInputMode: 'date',       // 'date' | 'week'
+          matrixOpen: true,
+          expandedWeeks: [1],
+          customRaces: [],
+          completed: {}
+        };
+      }
+
+      let state = getDefaultState();
+      let plan = [];
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state = { ...getDefaultState(), ...parsed };
+            if (!Array.isArray(state.expandedWeeks)) state.expandedWeeks = [1];
+            if (!Array.isArray(state.customRaces)) state.customRaces = [];
+            if (!state.completed || typeof state.completed !== 'object') state.completed = {};
+            state.lapLengthM = Math.min(5000, Math.max(50, Number(state.lapLengthM) || 400));
+          }
+        } catch (err) {
+          console.warn('LocalStorage load failed:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('LocalStorage save failed:', err);
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         4. FORMATTING, PACE & CUSTOM LAP-SPLIT CALCULATIONS
+         ----------------------------------------------------------------------- */
+      function formatMMSS(totalSec) {
+        const s = Math.max(0, Math.round(totalSec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${m}:${String(r).padStart(2, '0')}`;
+      }
+
+      function formatLapTime(sec, showTenths = true) {
+        const clamped = Math.max(0, sec);
+        if (showTenths) {
+          const roundedTenths = Math.round(clamped * 10);
+          const totalWhole = Math.floor(roundedTenths / 10);
+          const tenth = roundedTenths % 10;
+          const m = Math.floor(totalWhole / 60);
+          const s = totalWhole % 60;
+          return `${m}:${String(s).padStart(2, '0')}.${tenth}`;
+        }
+        return formatMMSS(clamped);
+      }
+
+      function lapSecFromMiPace(secPerMi) {
+        return (secPerMi / METERS_PER_MI) * state.lapLengthM;
+      }
+
+      function formatLapSingle(secPerMi, includeSuffix = true) {
+        const t = formatLapTime(lapSecFromMiPace(secPerMi), true);
+        return includeSuffix ? `${t} / ${state.lapLengthM}m lap` : t;
+      }
+
+      function formatLapRange(lowMiSec, highMiSec, includeSuffix = true) {
+        const low = lapSecFromMiPace(lowMiSec);
+        const high = lapSecFromMiPace(highMiSec);
+        // Use tenths for short laps (< 60s), whole seconds for longer ranges to keep compact
+        const useTenths = high < 55;
+        const txt = `${formatLapTime(low, useTenths)}–${formatLapTime(high, useTenths)}`;
+        return includeSuffix ? `${txt} / ${state.lapLengthM}m lap` : txt;
+      }
+
+      function formatLapsForMeters(meters) {
+        const laps = meters / state.lapLengthM;
+        const nearInt = Math.round(laps);
+        if (Math.abs(laps - nearInt) < 0.005) {
+          return `${nearInt} ${nearInt === 1 ? 'lap' : 'laps'}`;
+        }
+        return `${laps.toFixed(2)} laps`;
+      }
+
+      function distFromMi(mi) {
+        return state.unit === 'mi' ? mi : mi * KM_PER_MI;
+      }
+
+      function formatDist(mi, dec = 1) {
+        return `${distFromMi(mi).toFixed(dec)} ${state.unit}`;
+      }
+
+      function paceSecPerUnitFrom5k(fiveKSec) {
+        return state.unit === 'mi' ? fiveKSec / FIVE_K_MI : fiveKSec / 5.0;
+      }
+
+      function formatPaceFromMiSec(secPerMi) {
+        const sec = state.unit === 'mi' ? secPerMi : secPerMi / KM_PER_MI;
+        return `${formatMMSS(sec)}/${state.unit}`;
+      }
+
+      function formatPaceRange(lowMiSec, highMiSec) {
+        const low = state.unit === 'mi' ? lowMiSec : lowMiSec / KM_PER_MI;
+        const high = state.unit === 'mi' ? highMiSec : highMiSec / KM_PER_MI;
+        return `${formatMMSS(low)}–${formatMMSS(high)}/${state.unit}`;
+      }
+
+      // 6-Zone Physiological Pacing Model (in sec/mi)
+      function getTrainingPaces(fiveKSec) {
+        const raceMi = fiveKSec / FIVE_K_MI;
+        return {
+          recovery: [raceMi + 115, raceMi + 150],
+          easy: [raceMi + 85, raceMi + 115],
+          long: [raceMi + 80, raceMi + 110],
+          steady: [raceMi + 48, raceMi + 65],
+          threshold: [raceMi + 22, raceMi + 32],
+          vo2: [raceMi - 4, raceMi + 6],
+          strides: [raceMi - 32, raceMi - 18],
+          race: raceMi
+        };
+      }
+
+      function raceDistanceMi(distLabel) {
+        if (distLabel === '5K') return FIVE_K_MI;
+        if (distLabel === '10K') return 10 / KM_PER_MI;
+        if (distLabel === '1 Mile') return 1.0;
+        return FIVE_K_MI;
+      }
+
+      /* -----------------------------------------------------------------------
+         5. PHYSIOLOGICAL PLAN GENERATOR WITH 7 BANDS, OPTIONAL TAPER & A/B RACES
+         ----------------------------------------------------------------------- */
+      function generatePlan() {
+        const totalWeeks = state.durationWeeks;
+        const startDate = parseISODate(state.startDateISO);
+        const startVol = state.startVolumeMi;
+        const days = state.daysPerWeek;
+        const taperMode = state.taperMode;
+
+        const volCapByDays = { 3: 24, 4: 33, 5: 44, 6: 54 };
+        const maxVolCap = Math.max(startVol + 6, volCapByDays[days]);
+        const daysEff = { 3: 0.78, 4: 0.90, 5: 1.00, 6: 1.09 }[days];
+
+        const racesByWeek = {};
+        state.customRaces.forEach(r => {
+          if (r.week >= 1 && r.week <= totalWeeks) {
+            if (!racesByWeek[r.week]) racesByWeek[r.week] = [];
+            racesByWeek[r.week].push(r);
+          }
+        });
+
+        const postARaceRecoveryDays = {};
+        state.customRaces.forEach(r => {
+          if (r.priority === 'A' && r.week >= 1 && r.week <= totalWeeks) {
+            for (let offset = 1; offset <= 2; offset++) {
+              const absDay = (r.week - 1) * 7 + r.dayIndex + offset;
+              const rw = Math.floor(absDay / 7) + 1;
+              const rd = absDay % 7;
+              if (rw <= totalWeeks) {
+                postARaceRecoveryDays[`${rw}-${rd}`] = r.name;
+              }
+            }
+          }
+        });
+
+        const weeksOut = [];
+        let current5k = state.start5kSec;
+        let rollingBuildVol = startVol;
+        let peakVol = startVol;
+        let prevBand = getBandForTime(current5k);
+
+        for (let w = 1; w <= totalWeeks; w++) {
+          const weekStart = addDays(startDate, (w - 1) * 7);
+          const weekEnd = addDays(weekStart, 6);
+          const weekRaces = racesByWeek[w] || [];
+          const hasARace = weekRaces.some(r => r.priority === 'A');
+          const hasBRace = weekRaces.some(r => r.priority === 'B');
+
+          const isEndTaper2 = taperMode === '2wk' && (w === totalWeeks || w === totalWeeks - 1);
+          const isEndTaper1 = taperMode === '1wk' && w === totalWeeks;
+          const isEndTaper = isEndTaper1 || isEndTaper2;
+          const isFinalTaperRaceWeek = isEndTaper && w === totalWeeks;
+
+          const isDeload = !isEndTaper && !hasARace && (w % 4 === 0);
+
+          let phase = 'Build';
+          if (isEndTaper) phase = 'Taper';
+          else if (hasARace) phase = 'A-Race Taper';
+          else if (isDeload) phase = 'Deload';
+          else if (w <= Math.max(2, Math.floor(totalWeeks * 0.25))) phase = 'Base';
+          else if (w >= totalWeeks - 3 && taperMode !== 'none') phase = 'Peak';
+
+          let weekVol;
+          if (w === 1) {
+            weekVol = startVol;
+            rollingBuildVol = startVol;
+          } else if (isEndTaper2 && w === totalWeeks - 1) {
+            weekVol = peakVol * 0.76;
+          } else if (isFinalTaperRaceWeek) {
+            weekVol = Math.max(6.5, peakVol * (taperMode === '2wk' ? 0.58 : 0.70));
+          } else if (hasARace) {
+            weekVol = Math.max(6.5, rollingBuildVol * 0.72);
+          } else if (isDeload) {
+            weekVol = rollingBuildVol * 0.82;
+          } else {
+            const headroom = Math.max(0, maxVolCap - rollingBuildVol);
+            const buildInc = Math.min(rollingBuildVol * 0.068, Math.max(0.4, headroom * 0.24));
+            rollingBuildVol = Math.min(maxVolCap, rollingBuildVol + buildInc);
+            weekVol = rollingBuildVol;
+          }
+          weekVol = Math.round(weekVol * 10) / 10;
+          if (weekVol > peakVol) peakVol = weekVol;
+
+          if (w > 1) {
+            const headroomFactor = Math.max(0.11, (current5k - 850) / 760);
+            const volStimulus = 0.80 + Math.min(0.45, (weekVol / 26) * 0.34);
+            let phaseMult = 1.0;
+            if (isDeload) phaseMult = 0.60;
+            else if (isEndTaper || hasARace) phaseMult = 1.22;
+            const durationDecay = 1 - ((w / totalWeeks) * 0.20);
+
+            const secDrop = 10.6 * headroomFactor * volStimulus * daysEff * phaseMult * durationDecay;
+            current5k = Math.max(860, current5k - secDrop);
+          }
+
+          const projected5k = Math.round(current5k);
+          const band = getBandForTime(projected5k);
+          const isBandUpgrade = w > 1 && band.id > prevBand.id;
+          prevBand = band;
+
+          const paces = getTrainingPaces(projected5k);
+          const split = computeWeekSplit(band, phase, hasBRace);
+
+          const schedule = buildDailySchedule({
+            weekNum: w,
+            weekStart,
+            weekVol,
+            band,
+            phase,
+            days,
+            paces,
+            projected5k,
+            isDeload,
+            isEndTaper,
+            isFinalTaperRaceWeek,
+            weekRaces,
+            postARaceRecoveryDays
+          });
+
+          weeksOut.push({
+            week: w,
+            startDate: weekStart,
+            endDate: weekEnd,
+            dateRangeLabel: `${formatShortDate(weekStart)} – ${formatShortDate(weekEnd)}`,
+            phase,
+            band,
+            isBandUpgrade,
+            isDeload,
+            isEndTaper,
+            hasARace,
+            hasBRace,
+            races: weekRaces,
+            volumeMi: weekVol,
+            projected5kSec: projected5k,
+            paces,
+            split,
+            schedule
+          });
+        }
+
+        return weeksOut;
+      }
+
+      function computeWeekSplit(band, phase, hasBRace) {
+        let { easy, threshold, vo2, strides } = band.split;
+        if (phase === 'Deload') {
+          easy = Math.min(96, easy + 8);
+          vo2 = Math.max(0, vo2 - 5);
+          threshold = Math.max(0, threshold - 3);
+        } else if (phase === 'Taper' || phase === 'A-Race Taper') {
+          easy = Math.max(76, easy);
+        }
+        if (hasBRace && vo2 < 8) {
+          vo2 = Math.max(vo2, 8);
+          easy = Math.max(70, easy - 5);
+        }
+        const total = easy + threshold + vo2 + strides;
+        const e = Math.round((easy / total) * 100);
+        const t = Math.round((threshold / total) * 100);
+        const v = Math.round((vo2 / total) * 100);
+        const s = Math.max(0, 100 - e - t - v);
+        return { easy: e, threshold: t, vo2: v, strides: s };
+      }
+
+      /* -----------------------------------------------------------------------
+         6. MON–SUN SCHEDULE BUILDER WITH DYNAMIC INLINE LAP SPLITS & LAP COUNTS
+         ----------------------------------------------------------------------- */
+      function buildDailySchedule(cfg) {
+        const {
+          weekNum, weekStart, weekVol, band, days, paces, projected5k,
+          isDeload, isFinalTaperRaceWeek, weekRaces, postARaceRecoveryDays
+        } = cfg;
+
+        const runTemplates = {
+          3: [1, 3, 6],
+          4: [1, 3, 5, 6],
+          5: [0, 1, 3, 4, 6],
+          6: [0, 1, 2, 3, 4, 6]
+        };
+        let activeDays = new Set(runTemplates[days]);
+
+        const raceByDay = {};
+        const shakeoutDays = new Set();
+        let hasBRaceThisWeek = false;
+        let hasARaceThisWeek = false;
+
+        weekRaces.forEach(r => {
+          raceByDay[r.dayIndex] = r;
+          activeDays.add(r.dayIndex);
+          if (r.priority === 'A') hasARaceThisWeek = true;
+          if (r.priority === 'B') hasBRaceThisWeek = true;
+          if (r.dayIndex > 0) {
+            shakeoutDays.add(r.dayIndex - 1);
+            activeDays.add(r.dayIndex - 1);
+          }
+        });
+
+        const activeList = Array.from(activeDays).sort((a, b) => a - b);
+        const longRunIdx = raceByDay[6] ? -1 : 6;
+        const q1Idx = (!hasBRaceThisWeek && !hasARaceThisWeek && !raceByDay[1]) ? 1 : -1;
+        const q2Idx = (days >= 4 && !hasARaceThisWeek && !raceByDay[3] && !shakeoutDays.has(3)) ? 3 : -1;
+
+        const weights = {};
+        activeList.forEach(idx => {
+          if (raceByDay[idx]) weights[idx] = 1.35;
+          else if (shakeoutDays.has(idx)) weights[idx] = 0.55;
+          else if (postARaceRecoveryDays[`${weekNum}-${idx}`]) weights[idx] = 0.60;
+          else if (idx === longRunIdx) weights[idx] = isFinalTaperRaceWeek ? 1.4 : 1.65;
+          else if (idx === q1Idx) weights[idx] = 1.15;
+          else if (idx === q2Idx && band.id >= 5 && !isDeload) weights[idx] = 1.1;
+          else weights[idx] = 0.85;
+        });
+
+        const totalW = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
+        const distByDay = {};
+        let assigned = 0;
+        activeList.forEach((idx, i) => {
+          let d;
+          if (i === activeList.length - 1) {
+            d = Math.max(1.5, Math.round((weekVol - assigned) * 10) / 10);
+          } else {
+            d = Math.max(1.5, Math.round((weekVol * (weights[idx] / totalW)) * 10) / 10);
+            assigned += d;
+          }
+          if (raceByDay[idx]) {
+            const minRaceTotal = Math.round((raceDistanceMi(raceByDay[idx].distance) + 1.2) * 10) / 10;
+            d = Math.max(d, minRaceTotal);
+          }
+          distByDay[idx] = d;
+        });
+
+        const wuMi = Math.min(1.5, Math.max(1.0, Math.round(weekVol * 0.05 * 10) / 10));
+        const cdMi = 1.0;
+
+        // Precompute mid-point lap splits for this week's projected fitness
+        const thrMidMi = (paces.threshold[0] + paces.threshold[1]) / 2;
+        const steadyMidMi = (paces.steady[0] + paces.steady[1]) / 2;
+        const stridesMidMi = (paces.strides[0] + paces.strides[1]) / 2;
+        const easyLapRange = formatLapRange(paces.easy[0], paces.easy[1]);
+        const recLapRange = formatLapRange(paces.recovery[0], paces.recovery[1]);
+        const longLapRange = formatLapRange(paces.long[0], paces.long[1]);
+        const steadyLap = formatLapSingle(steadyMidMi);
+        const thrLap = formatLapSingle(thrMidMi);
+        const vo2Lap = formatLapSingle(paces.race);
+        const stridesLap = formatLapSingle(stridesMidMi);
+
+        return DAY_NAMES.map((dayName, idx) => {
+          const dateObj = addDays(weekStart, idx);
+          const dateLabel = formatShortDate(dateObj);
+
+          // 1. CUSTOM RACE OVERRIDE
+          if (raceByDay[idx]) {
+            const r = raceByDay[idx];
+            const dMi = distByDay[idx];
+            const rDistMi = raceDistanceMi(r.distance);
+            const extraMi = Math.max(1.0, Math.round((dMi - rDistMi) * 10) / 10);
+            const isA = r.priority === 'A';
+            const raceMeters = r.distance === '5K' ? 5000 : (r.distance === '10K' ? 10000 : (r.distance === '1 Mile' ? 1609.344 : 5000));
+            const raceLapSplit = r.distance === '5K'
+              ? `${vo2Lap} (${formatLapsForMeters(5000)})`
+              : `${formatLapSingle(r.distance === '10K' ? paces.threshold[0] : paces.strides[1])} (${formatLapsForMeters(raceMeters)})`;
+            return {
+              dayIndex: idx, dayName, dateLabel,
+              type: isA ? 'arace' : 'brace',
+              badge: isA ? `★ A-Race (${r.distance})` : `⚑ B-Race (${r.distance})`,
+              title: r.name,
+              distanceMi: dMi,
+              paceText: r.distance === '5K' ? formatPaceFromMiSec(paces.race) : 'Race Effort',
+              lapSplitText: raceLapSplit,
+              lapPillClass: isA ? 'pill-amber' : 'pill-violet',
+              details: isA
+                ? `Goal Peak Race! Warmup ${formatDist(extraMi * 0.65)} + 4 strides → ${r.distance} All-Out (${r.distance === '5K' ? formatMMSS(projected5k) + ' target' : 'peak effort'}) → Cooldown ${formatDist(extraMi * 0.35)}.`
+                : `Tune-Up Race (replaces weekly quality workout). Warmup ${formatDist(extraMi * 0.6)} + ${r.distance} strong race effort + Cooldown ${formatDist(extraMi * 0.4)}.`
+            };
+          }
+
+          // 2. PRE-RACE SHAKEOUT
+          if (shakeoutDays.has(idx)) {
+            const dMi = Math.min(3.0, distByDay[idx] || 2.0);
+            return {
+              dayIndex: idx, dayName, dateLabel,
+              type: 'strides',
+              badge: 'Pre-Race Shakeout',
+              title: 'Short Easy Shakeout + Strides',
+              distanceMi: dMi,
+              paceText: formatPaceRange(paces.easy[0], paces.easy[1]),
+              lapSplitText: `Easy ${easyLapRange} • Strides ${formatLapSingle(stridesMidMi, false)}`,
+              lapPillClass: 'pill-emerald',
+              details: `Very easy ${formatDist(dMi)} Zone 2 flush + 4×15s crisp strides w/ full rest to prime legs for tomorrow's race.`
+            };
+          }
+
+          // 3. POST A-RACE RECOVERY DAY
+          if (postARaceRecoveryDays[`${weekNum}-${idx}`]) {
+            const rName = postARaceRecoveryDays[`${weekNum}-${idx}`];
+            if (!activeDays.has(idx)) {
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'rest',
+                badge: 'Post-Race Rest', title: 'Recovery & Mobility',
+                distanceMi: 0, paceText: '—', lapSplitText: '', lapPillClass: '',
+                details: `Recovery day following ${rName}. Hydrate, walk, and do gentle mobility.`
+              };
+            }
+            const dMi = Math.min(3.5, distByDay[idx]);
+            return {
+              dayIndex: idx, dayName, dateLabel, type: 'easy',
+              badge: 'Post-Race Recovery', title: 'Recovery Flush Jog',
+              distanceMi: dMi, paceText: formatPaceRange(paces.recovery[0], paces.recovery[1]),
+              lapSplitText: recLapRange,
+              lapPillClass: '',
+              details: `Super relaxed post-race recovery jog after ${rName}. Keep effort strictly in Zone 1–2.`
+            };
+          }
+
+          // 4. REST DAY
+          if (!activeDays.has(idx)) {
+            return {
+              dayIndex: idx, dayName, dateLabel, type: 'rest',
+              badge: 'Rest / Strength', title: 'Rest & Mobility',
+              distanceMi: 0, paceText: '—', lapSplitText: '', lapPillClass: '',
+              details: idx === 5
+                ? 'Full rest or 15 min mobility before Sunday long run.'
+                : 'Rest day. Optional 15–20 min calf, glute, and core strength routine.'
+            };
+          }
+
+          const dMi = distByDay[idx];
+
+          // 5. OPTIONAL END-OF-PLAN TAPER RACE DAY
+          if (isFinalTaperRaceWeek && idx === longRunIdx) {
+            const extraMi = Math.max(1.0, Math.round((dMi - FIVE_K_MI) * 10) / 10);
+            return {
+              dayIndex: idx, dayName, dateLabel, type: 'arace',
+              badge: '5K Goal Time Trial', title: 'End-of-Block 5K Race / TT',
+              distanceMi: Math.max(FIVE_K_MI + 1.0, dMi),
+              paceText: formatPaceFromMiSec(paces.race),
+              lapSplitText: `${vo2Lap} (${formatLapsForMeters(5000)})`,
+              lapPillClass: 'pill-amber',
+              details: `Warmup ${formatDist(extraMi * 0.6)} + 4 strides → 5K Goal Effort @ ${formatPaceFromMiSec(paces.race)} (${formatMMSS(projected5k)} / ${formatLapsForMeters(5000)}) → Cooldown ${formatDist(extraMi * 0.4)}.`
+            };
+          }
+
+          // 6. SUNDAY LONG RUN
+          if (idx === longRunIdx) {
+            const progressive = band.id >= 3 && !isDeload && !hasARaceThisWeek && (weekNum % 2 === 0);
+            const finishMi = Math.min(2.0, Math.round(dMi * 0.25 * 10) / 10);
+            const totalLaps = formatLapsForMeters(dMi * METERS_PER_MI);
+            return {
+              dayIndex: idx, dayName, dateLabel, type: 'easy',
+              badge: progressive ? 'Progressive Long' : 'Long Run',
+              title: progressive ? 'Progressive Aerobic Long Run' : 'Zone 2 Long Run',
+              distanceMi: dMi,
+              paceText: formatPaceRange(paces.long[0], paces.long[1]),
+              lapSplitText: progressive
+                ? `${longLapRange} → finish ${formatLapSingle(steadyMidMi, false)}`
+                : `${longLapRange} (~${totalLaps})`,
+              lapPillClass: '',
+              details: progressive
+                ? `Run ${formatDist(Math.max(1, dMi - finishMi))} easy, closing final ${formatDist(finishMi)} at steady aerobic pace (${formatPaceRange(paces.steady[0], paces.steady[1])}).`
+                : `Conversational Zone 2 aerobic endurance run (~${totalLaps} on your ${state.lapLengthM}m loop).`
+            };
+          }
+
+          // 7. PRIMARY QUALITY SESSION (Tuesday, scaled across all 7 Bands)
+          if (idx === q1Idx) {
+            if (isDeload || isFinalTaperRaceWeek) {
+              const rep200Laps = formatLapsForMeters(200);
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'strides',
+                badge: isFinalTaperRaceWeek ? 'Taper Tune-Up' : 'Deload Strides',
+                title: isFinalTaperRaceWeek ? 'Taper Easy + 4×200m Pop' : 'Easy Zone 2 + 6×20s Strides',
+                distanceMi: dMi, paceText: formatPaceRange(paces.easy[0], paces.easy[1]),
+                lapSplitText: isFinalTaperRaceWeek
+                  ? `200m @ ${vo2Lap} (${rep200Laps}/rep)`
+                  : `Easy ${easyLapRange} • Strides ${formatLapSingle(stridesMidMi, false)}`,
+                lapPillClass: 'pill-emerald',
+                details: isFinalTaperRaceWeek
+                  ? `Light aerobic jog with 4×200m (${rep200Laps} each) @ 5K pace w/ full recovery to keep legs snappy.`
+                  : `Deload week maintenance: ${formatDist(dMi)} easy Zone 2 + 6×20s relaxed strides.`
+              };
+            }
+
+            // Band 1: Foundation (>27:00)
+            if (band.id === 1) {
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'strides',
+                badge: 'Z2 + Strides', title: 'Aerobic Base + 4×20s Strides',
+                distanceMi: dMi, paceText: formatPaceRange(paces.easy[0], paces.easy[1]),
+                lapSplitText: `Easy ${easyLapRange} • Strides ${formatLapSingle(stridesMidMi, false)}`,
+                lapPillClass: 'pill-emerald',
+                details: `Conversational Zone 2 base run. Finish with 4×20s smooth strides (${stridesLap} rhythm) w/ 60–90s walk recovery.`
+              };
+            }
+            // Band 2: Base Builder (25:00-27:00)
+            if (band.id === 2) {
+              const surges = weekNum % 2 === 0;
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'strides',
+                badge: surges ? 'Light Surges' : 'Z2 + Strides',
+                title: surges ? 'Aerobic Run + 6×30s Surges' : 'Zone 2 + 6×20s Form Strides',
+                distanceMi: dMi, paceText: formatPaceRange(paces.easy[0], paces.easy[1]),
+                lapSplitText: surges
+                  ? `Easy ${easyLapRange} • Surges ${formatLapSingle(steadyMidMi, false)}`
+                  : `Easy ${easyLapRange} • Strides ${formatLapSingle(stridesMidMi, false)}`,
+                lapPillClass: 'pill-emerald',
+                details: surges
+                  ? `Run easy Zone 2, inserting 6×30s brisk aerobic surges (${steadyLap} rhythm) with 2 min easy jog between.`
+                  : `Easy aerobic miles + 6×20s relaxed neuromuscular strides (${stridesLap} rhythm).`
+              };
+            }
+            // Band 3: Aerobic Development (23:00-25:00)
+            if (band.id === 3) {
+              const workMi = Math.max(1.5, Math.min(3.0, Math.round((dMi - wuMi - cdMi) * 10) / 10));
+              const workLaps = formatLapsForMeters(workMi * METERS_PER_MI);
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'threshold',
+                badge: 'Aerobic Tempo', title: 'Steady-State Aerobic Tempo',
+                distanceMi: dMi, paceText: formatPaceRange(paces.steady[0], paces.steady[1]),
+                lapSplitText: `${steadyLap} (${workLaps} tempo)`,
+                lapPillClass: 'pill-amber',
+                details: `Warmup ${formatDist(wuMi)} + ${formatDist(workMi)} (${workLaps}) steady aerobic tempo @ ${steadyLap} + Cooldown ${formatDist(cdMi)}.`
+              };
+            }
+            // Band 4: Threshold Bridge (21:30-23:00)
+            if (band.id === 4) {
+              const isCruise = weekNum % 2 === 1;
+              const workMi = Math.max(2.0, Math.min(3.5, Math.round((dMi - wuMi - cdMi) * 10) / 10));
+              const reps = Math.max(3, Math.min(4, Math.round(workMi)));
+              const cruiseMeters = 1600;
+              const cruiseLaps = formatLapsForMeters(cruiseMeters);
+              const tempoLaps = formatLapsForMeters(workMi * METERS_PER_MI);
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'threshold',
+                badge: 'Threshold', title: isCruise ? `Cruise Intervals (${reps}×1600m)` : '20-Min Lactate Threshold Tempo',
+                distanceMi: dMi, paceText: formatPaceRange(paces.threshold[0], paces.threshold[1]),
+                lapSplitText: isCruise ? `${thrLap} (${cruiseLaps}/rep)` : `${thrLap} (${tempoLaps} tempo)`,
+                lapPillClass: 'pill-amber',
+                details: isCruise
+                  ? `Warmup ${formatDist(wuMi)} + ${reps}×1600m (${cruiseLaps} each) @ ${thrLap} w/ 75s easy jog + Cooldown ${formatDist(cdMi)}.`
+                  : `Warmup ${formatDist(wuMi)} + ${formatDist(workMi)} (${tempoLaps}) continuous @ ${thrLap} + Cooldown ${formatDist(cdMi)}.`
+              };
+            }
+            // Band 5: Sub-21 Push (20:00-21:30)
+            if (band.id === 5) {
+              const isVO2 = weekNum % 2 === 0;
+              if (isVO2) {
+                const repMeters = 800;
+                const repLaps = formatLapsForMeters(repMeters);
+                return {
+                  dayIndex: idx, dayName, dateLabel, type: 'vo2',
+                  badge: 'VO2 Max Intro', title: 'VO2 Max Repeats (5×800m)',
+                  distanceMi: dMi, paceText: formatPaceRange(paces.vo2[0], paces.vo2[1]),
+                  lapSplitText: `${vo2Lap} (${repLaps}/rep)`,
+                  lapPillClass: 'pill-rose',
+                  details: `Warmup ${formatDist(wuMi)} + 5×800m (${repLaps} each) @ ${vo2Lap} w/ 2:15 easy jog + Cooldown ${formatDist(cdMi)}.`
+                };
+              }
+              const workMi = Math.max(2.5, Math.min(4.0, Math.round((dMi - wuMi - cdMi) * 10) / 10));
+              const tempoLaps = formatLapsForMeters(workMi * METERS_PER_MI);
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'threshold',
+                badge: 'Threshold', title: 'Lactate Threshold Tempo',
+                distanceMi: dMi, paceText: formatPaceRange(paces.threshold[0], paces.threshold[1]),
+                lapSplitText: `${thrLap} (${tempoLaps} tempo)`,
+                lapPillClass: 'pill-amber',
+                details: `Warmup ${formatDist(wuMi)} + ${formatDist(workMi)} (${tempoLaps}) @ ${thrLap} + Cooldown ${formatDist(cdMi)}.`
+              };
+            }
+            // Band 6: Sub-20 Sharpening (19:00-20:00)
+            if (band.id === 6) {
+              const is1k = weekNum % 2 === 1;
+              const repMeters = is1k ? 1000 : 800;
+              const repLaps = formatLapsForMeters(repMeters);
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'vo2',
+                badge: 'VO2 Max', title: is1k ? 'Track 5×1000m @ 5K Pace' : 'Track 6×800m @ 5K Pace',
+                distanceMi: dMi, paceText: formatPaceRange(paces.vo2[0], paces.vo2[1]),
+                lapSplitText: `${vo2Lap} (${repLaps}/rep)`,
+                lapPillClass: 'pill-rose',
+                details: `Warmup ${formatDist(wuMi)} + 4 strides → ${is1k ? '5×1000m' : '6×800m'} (${repLaps} each) @ ${vo2Lap} w/ ${is1k ? '2:30' : '2:00'} jog → Cooldown ${formatDist(cdMi)}.`
+              };
+            }
+            // Band 7: Competitive (<19:00)
+            const is1200 = weekNum % 2 === 0;
+            const repMeters = is1200 ? 1200 : 1000;
+            const repLaps = formatLapsForMeters(repMeters);
+            return {
+              dayIndex: idx, dayName, dateLabel, type: 'vo2',
+              badge: 'Race-Specific VO2', title: is1200 ? '5×1200m Race-Specific Reps' : '6×1000m @ 5K Race Pace',
+              distanceMi: dMi, paceText: formatPaceRange(paces.vo2[0], paces.vo2[1]),
+              lapSplitText: `${vo2Lap} (${repLaps}/rep)`,
+              lapPillClass: 'pill-rose',
+              details: `Warmup ${formatDist(wuMi)} + strides → ${is1200 ? '5×1200m' : '6×1000m'} (${repLaps} each) @ ${vo2Lap} w/ 2:30–3:00 jog → Cooldown ${formatDist(cdMi)}.`
+            };
+          }
+
+          // 8. SECONDARY QUALITY / STRIDES SLOT (Thursday)
+          if (idx === q2Idx && !isDeload && !isFinalTaperRaceWeek) {
+            if (band.id >= 6) {
+              const workMi = Math.max(2.5, Math.min(4.5, Math.round((dMi - wuMi - cdMi) * 10) / 10));
+              const tempoLaps = formatLapsForMeters(workMi * METERS_PER_MI);
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'threshold',
+                badge: 'Threshold', title: 'Sustained Threshold / Cruise Reps',
+                distanceMi: dMi, paceText: formatPaceRange(paces.threshold[0], paces.threshold[1]),
+                lapSplitText: `${thrLap} (${tempoLaps} tempo)`,
+                lapPillClass: 'pill-amber',
+                details: `Warmup ${formatDist(wuMi)} + ${formatDist(workMi)} (${tempoLaps}) @ ${thrLap} + Cooldown ${formatDist(cdMi)}.`
+              };
+            }
+            if (band.id === 5) {
+              const isHills = weekNum % 2 === 1;
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'threshold',
+                badge: isHills ? 'Hill Economy' : 'Threshold Fartlek',
+                title: isHills ? '6×45s Hill Economy + Easy' : '8×2min Threshold Fartlek',
+                distanceMi: dMi, paceText: formatPaceRange(paces.threshold[0], paces.threshold[1]),
+                lapSplitText: isHills ? `Easy ${easyLapRange} + Hills` : `${thrLap} (on-intervals)`,
+                lapPillClass: 'pill-amber',
+                details: isHills
+                  ? `Easy aerobic mileage (${easyLapRange}) + 6×45s brisk uphill reps (5% grade) with jog-down recovery.`
+                  : `Warmup ${formatDist(wuMi)} + 8×(2 min @ ${thrLap} / 2 min easy float) + Cooldown ${formatDist(cdMi)}.`
+              };
+            }
+            if (band.id >= 3) {
+              return {
+                dayIndex: idx, dayName, dateLabel, type: 'strides',
+                badge: 'Easy + Strides', title: 'Zone 2 Run + 6×20s Strides',
+                distanceMi: dMi, paceText: formatPaceRange(paces.easy[0], paces.easy[1]),
+                lapSplitText: `Easy ${easyLapRange} • Strides ${formatLapSingle(stridesMidMi, false)}`,
+                lapPillClass: 'pill-emerald',
+                details: `Conversational Zone 2 run followed by 6×20s relaxed strides (${stridesLap} rhythm).`
+              };
+            }
+          }
+
+          // 9. STANDARD ZONE 2 EASY AEROBIC DAY
+          return {
+            dayIndex: idx, dayName, dateLabel, type: 'easy',
+            badge: 'Zone 2 Easy', title: 'Zone 2 Aerobic Run',
+            distanceMi: dMi, paceText: formatPaceRange(paces.easy[0], paces.easy[1]),
+            lapSplitText: easyLapRange,
+            lapPillClass: '',
+            details: `Strictly conversational Zone 2 effort (${easyLapRange}). Builds mitochondrial & capillary density.`
+          };
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         7. UI RENDERERS: CONTROLS, LAP REFERENCE CARD, KPIs, MATRIX, RACES
+         ----------------------------------------------------------------------- */
+      function syncControlsUI() {
+        document.getElementById('unit-mi-btn').classList.toggle('active', state.unit === 'mi');
+        document.getElementById('unit-km-btn').classList.toggle('active', state.unit === 'km');
+        document.getElementById('pace-unit-lbl').textContent = `/${state.unit}`;
+        document.querySelectorAll('.unit-lbl').forEach(el => { el.textContent = state.unit; });
+
+        // Synced 5K Time inputs
+        const tMin = Math.floor(state.start5kSec / 60);
+        const tSec = state.start5kSec % 60;
+        const timeMinEl = document.getElementById('time-min');
+        const timeSecEl = document.getElementById('time-sec');
+        if (document.activeElement !== timeMinEl) timeMinEl.value = tMin;
+        if (document.activeElement !== timeSecEl) timeSecEl.value = String(tSec).padStart(2, '0');
+
+        // Synced 5K Pace inputs
+        const pTotal = Math.round(paceSecPerUnitFrom5k(state.start5kSec));
+        const pMin = Math.floor(pTotal / 60);
+        const pSec = pTotal % 60;
+        const paceMinEl = document.getElementById('pace-min');
+        const paceSecEl = document.getElementById('pace-sec');
+        if (document.activeElement !== paceMinEl) paceMinEl.value = pMin;
+        if (document.activeElement !== paceSecEl) paceSecEl.value = String(pSec).padStart(2, '0');
+
+        // Start Date & Duration
+        document.getElementById('start-date-input').value = state.startDateISO;
+        document.getElementById('duration-slider').value = state.durationWeeks;
+        document.getElementById('duration-num').value = state.durationWeeks;
+        document.getElementById('duration-months-lbl').textContent = `~${(state.durationWeeks / 4.33).toFixed(1)} months`;
+
+        // Volume Slider
+        const volSlider = document.getElementById('volume-slider');
+        const dispVol = Math.round(distFromMi(state.startVolumeMi));
+        if (state.unit === 'mi') {
+          volSlider.min = 8; volSlider.max = 40;
+          document.getElementById('vol-min-lbl').textContent = '8 mi';
+          document.getElementById('vol-mid-lbl').textContent = '24 mi';
+          document.getElementById('vol-max-lbl').textContent = '40 mi';
+        } else {
+          volSlider.min = 13; volSlider.max = 64;
+          document.getElementById('vol-min-lbl').textContent = '13 km';
+          document.getElementById('vol-mid-lbl').textContent = '38 km';
+          document.getElementById('vol-max-lbl').textContent = '64 km';
+        }
+        volSlider.value = dispVol;
+        document.getElementById('volume-val-lbl').textContent = dispVol;
+
+        // Days selector
+        document.querySelectorAll('.day-pill').forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.days) === state.daysPerWeek);
+        });
+
+        // Taper select
+        document.getElementById('taper-select').value = state.taperMode;
+        const taperHints = {
+          none: 'Builds continuously without cutting final weeks—ideal for multi-block progression or custom A-Races.',
+          '1wk': 'Adds a 1-week ~30% volume mini-taper in the final week leading into a peak 5K.',
+          '2wk': 'Adds a classic 2-week taper (76% → 58% peak volume) for maximum race-day freshness.'
+        };
+        document.getElementById('taper-hint').textContent = taperHints[state.taperMode];
+
+        // Custom Lap Length controls & instant conversions
+        const lapInput = document.getElementById('lap-length-input');
+        if (document.activeElement !== lapInput) lapInput.value = state.lapLengthM;
+        document.getElementById('lap-active-badge').textContent = `${state.lapLengthM}m`;
+        document.getElementById('sched-lap-lbl').textContent = `${state.lapLengthM}m`;
+        document.querySelectorAll('.lap-preset-btn').forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.lap) === state.lapLengthM);
+        });
+        document.getElementById('conv-5k').textContent = (5000 / state.lapLengthM).toFixed(2);
+        document.getElementById('conv-1k').textContent = (1000 / state.lapLengthM).toFixed(2);
+        document.getElementById('conv-1mi').textContent = (METERS_PER_MI / state.lapLengthM).toFixed(2);
+
+        // Reference Card Mode & Week Picker
+        document.querySelectorAll('#ref-mode-toggle button').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.ref === state.refMode);
+        });
+        const refWkSel = document.getElementById('ref-week-select');
+        refWkSel.classList.toggle('hidden', state.refMode !== 'week');
+        state.refWeekNum = Math.min(state.durationWeeks, Math.max(1, state.refWeekNum));
+        refWkSel.innerHTML = Array.from({ length: state.durationWeeks }, (_, i) => `<option value="${i + 1}">Week ${i + 1}</option>`).join('');
+        refWkSel.value = state.refWeekNum;
+
+        // Mix chart toggle
+        document.getElementById('mix-week-btn').classList.toggle('active', state.mixView === 'week');
+        document.getElementById('mix-band-btn').classList.toggle('active', state.mixView === 'band');
+
+        // Race scheduling mode toggle
+        document.getElementById('race-mode-date-btn').classList.toggle('active', state.raceInputMode === 'date');
+        document.getElementById('race-mode-week-btn').classList.toggle('active', state.raceInputMode === 'week');
+        document.getElementById('race-date-field').classList.toggle('hidden', state.raceInputMode !== 'date');
+        document.getElementById('race-week-field').classList.toggle('hidden', state.raceInputMode !== 'week');
+
+        const weekSel = document.getElementById('race-week-select');
+        const prevWk = Number(weekSel.value) || Math.min(state.durationWeeks, Math.max(2, Math.round(state.durationWeeks / 2)));
+        weekSel.innerHTML = Array.from({ length: state.durationWeeks }, (_, i) => `<option value="${i + 1}">Wk ${i + 1}</option>`).join('');
+        weekSel.value = Math.min(state.durationWeeks, Math.max(1, prevWk));
+
+        const startD = parseISODate(state.startDateISO);
+        const endD = addDays(startD, state.durationWeeks * 7 - 1);
+        const raceDateEl = document.getElementById('race-date');
+        raceDateEl.min = toISODate(startD);
+        raceDateEl.max = toISODate(endD);
+        if (!raceDateEl.value || raceDateEl.value < raceDateEl.min || raceDateEl.value > raceDateEl.max) {
+          const midSat = addDays(startD, Math.floor(state.durationWeeks / 2) * 7 + 5);
+          raceDateEl.value = toISODate(midSat <= endD ? midSat : endD);
+        }
+        updateRacePreviewSlot();
+
+        // Matrix visibility
+        document.getElementById('band-matrix-body').classList.toggle('hidden', !state.matrixOpen);
+        document.getElementById('toggle-matrix-btn').textContent = state.matrixOpen ? 'Hide Band Matrix' : 'Show Band Matrix';
+
+        // Week filters
+        document.querySelectorAll('#week-filters button').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.filter === state.weekFilter);
+        });
+      }
+
+      function updateRacePreviewSlot() {
+        const slot = document.getElementById('race-preview-slot');
+        const startD = parseISODate(state.startDateISO);
+        if (state.raceInputMode === 'date') {
+          const val = document.getElementById('race-date').value;
+          if (!val) { slot.innerHTML = ''; return; }
+          const rDate = parseISODate(val);
+          const diffDays = Math.round((rDate - startD) / 86400000);
+          if (diffDays < 0 || diffDays >= state.durationWeeks * 7) {
+            slot.innerHTML = `<span class="text-rose mono">Outside plan dates</span>`;
+          } else {
+            const wk = Math.floor(diffDays / 7) + 1;
+            const dIdx = diffDays % 7;
+            slot.innerHTML = `<span class="mono text-cyan">Maps to Wk ${wk} • ${DAY_NAMES[dIdx]}</span>`;
+          }
+        } else {
+          const wk = Number(document.getElementById('race-week-select').value) || 1;
+          const dIdx = Number(document.getElementById('race-day-select').value) || 5;
+          const rDate = addDays(startD, (wk - 1) * 7 + dIdx);
+          slot.innerHTML = `<span class="mono text-cyan">Date: ${formatShortDate(rDate)}, ${rDate.getFullYear()}</span>`;
+        }
+      }
+
+      function renderLapReferenceCard() {
+        let refWeekObj = plan[0];
+        let labelPrefix = 'Current (Wk 1)';
+        if (state.refMode === 'final') {
+          refWeekObj = plan[plan.length - 1];
+          labelPrefix = `Projected Final (Wk ${refWeekObj.week})`;
+        } else if (state.refMode === 'week') {
+          refWeekObj = plan[Math.min(plan.length - 1, Math.max(0, state.refWeekNum - 1))];
+          labelPrefix = `Week ${refWeekObj.week} (${refWeekObj.band.short})`;
+        }
+
+        document.getElementById('ref-lap-title').textContent = `${state.lapLengthM}m`;
+        document.getElementById('ref-lap-col').textContent = `${state.lapLengthM}m`;
+        document.getElementById('ref-fitness-summary').textContent = `${labelPrefix} • ${formatMMSS(refWeekObj.projected5kSec)} 5K`;
+
+        const p = refWeekObj.paces;
+        const rows = [
+          {
+            name: 'Recovery / Easy (Zone 1–2)',
+            badge: 'badge-blue',
+            pace: formatPaceRange(p.recovery[0], p.recovery[1]),
+            lap: formatLapRange(p.recovery[0], p.recovery[1]),
+            cue: 'Very gentle flush; effortless breathing'
+          },
+          {
+            name: 'Easy / Aerobic Base (Zone 2)',
+            badge: 'badge-cyan',
+            pace: formatPaceRange(p.easy[0], p.easy[1]),
+            lap: formatLapRange(p.easy[0], p.easy[1]),
+            cue: 'Conversational pace; primary aerobic engine builder'
+          },
+          {
+            name: 'Steady / Aerobic Tempo',
+            badge: 'badge-emerald',
+            pace: formatPaceRange(p.steady[0], p.steady[1]),
+            lap: formatLapRange(p.steady[0], p.steady[1]),
+            cue: 'Brisk, rhythmic aerobic control (marathon–HM effort)'
+          },
+          {
+            name: 'Lactate Threshold (Tempo / Cruise)',
+            badge: 'badge-amber',
+            pace: formatPaceRange(p.threshold[0], p.threshold[1]),
+            lap: `${formatLapSingle((p.threshold[0] + p.threshold[1]) / 2)}`,
+            cue: 'Comfortably hard (~60-min sustainable effort)'
+          },
+          {
+            name: '5K Race Pace / VO2 Max Intervals',
+            badge: 'badge-rose',
+            pace: formatPaceFromMiSec(p.race),
+            lap: `${formatLapSingle(p.race)}`,
+            cue: 'Hard aerobic power; 600m–1200m track/loop repeats'
+          },
+          {
+            name: 'Fast / Repetition / Strides',
+            badge: 'badge-violet',
+            pace: formatPaceRange(p.strides[0], p.strides[1]),
+            lap: `${formatLapSingle((p.strides[0] + p.strides[1]) / 2)}`,
+            cue: 'Crisp, tall neuromuscular speed (20s strides / 200m reps)'
+          }
+        ];
+
+        document.getElementById('lap-ref-tbody').innerHTML = rows.map(r => `
+          <tr>
+            <td><span class="badge ${r.badge}">${r.name}</span></td>
+            <td class="mono" style="font-weight:700;">${r.pace}</td>
+            <td class="mono" style="font-weight:800; color:var(--cyan);">${r.lap}</td>
+            <td style="color:var(--text-secondary); font-size:0.74rem;">${r.cue}</td>
+          </tr>
+        `).join('');
+      }
+
+      function renderSummaryDashboard() {
+        const first = plan[0];
+        const last = plan[plan.length - 1];
+        const dropSec = first.projected5kSec - last.projected5kSec;
+        const paceDropSec = paceSecPerUnitFrom5k(first.projected5kSec) - paceSecPerUnitFrom5k(last.projected5kSec);
+        const peakMi = Math.max(...plan.map(w => w.volumeMi));
+        const volPct = Math.round(((peakMi - first.volumeMi) / first.volumeMi) * 100);
+        const upgrades = plan.filter(w => w.isBandUpgrade);
+
+        const cfgBadge = document.getElementById('config-band-badge');
+        cfgBadge.textContent = `${first.band.short} ${first.band.name}`;
+        cfgBadge.className = `badge ${first.band.badgeClass}`;
+
+        document.getElementById('kpi-end-time').textContent = formatMMSS(last.projected5kSec);
+        document.getElementById('kpi-start-time').textContent = formatMMSS(first.projected5kSec);
+        document.getElementById('kpi-drop').textContent = `-${formatMMSS(dropSec)}`;
+        document.getElementById('kpi-pace-drop').textContent = `-${formatMMSS(paceDropSec)} /${state.unit}`;
+        document.getElementById('kpi-peak-vol').textContent = distFromMi(peakMi).toFixed(1);
+        document.getElementById('kpi-vol-delta').textContent = `+${volPct}% aerobic build`;
+        document.getElementById('kpi-band-path').textContent = first.band.id === last.band.id
+          ? first.band.short
+          : `${first.band.short} → ${last.band.short}`;
+        document.getElementById('kpi-band-count').textContent = upgrades.length > 0
+          ? `${upgrades.length} band upgrade${upgrades.length > 1 ? 's' : ''}`
+          : `Deepening ${first.band.name}`;
+
+        document.getElementById('plan-date-span').textContent = `${formatShortDate(first.startDate)} – ${formatShortDate(last.endDate)}`;
+
+        // Render the 6-zone Lap Reference Card
+        renderLapReferenceCard();
+
+        // Milestone Banner
+        const banner = document.getElementById('milestone-banner');
+        const activeRaces = plan.reduce((acc, w) => acc + w.races.length, 0);
+        if (upgrades.length > 0) {
+          const listHtml = upgrades.map(u => `<strong>Wk ${u.week}</strong> (${u.band.short} ${u.band.name} @ <span class="mono">${formatMMSS(u.projected5kSec)}</span>)`).join(' • ');
+          banner.innerHTML = `
+            <div>
+              <div style="font-size:0.84rem; font-weight:700; color:var(--emerald);">↑ Automatic Band Upgrades Scheduled</div>
+              <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">${listHtml}</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="badge badge-emerald">${upgrades.length} Upgrade${upgrades.length > 1 ? 's' : ''}</span>
+              ${activeRaces > 0 ? `<span class="badge badge-amber">${activeRaces} Custom Race${activeRaces > 1 ? 's' : ''}</span>` : ''}
+            </div>
+          `;
+        } else {
+          const nextB = BANDS.find(b => b.id === first.band.id + 1);
+          banner.innerHTML = `
+            <div>
+              <div style="font-size:0.84rem; font-weight:700; color:var(--text-primary);">Focused ${first.band.name} Training Block</div>
+              <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">
+                ${nextB ? `Extend duration or running days to cross ${nextB.rangeLabel} and unlock <strong>${nextB.short} ${nextB.name}</strong>.` : 'Operating in the top Competitive band (< 19:00).'}
+              </div>
+            </div>
+            ${activeRaces > 0 ? `<span class="badge badge-amber">${activeRaces} Custom Race${activeRaces > 1 ? 's' : ''}</span>` : ''}
+          `;
+        }
+      }
+
+      function renderBandMatrix() {
+        const startId = plan[0].band.id;
+        const endId = plan[plan.length - 1].band.id;
+        const spanned = new Set(plan.map(w => w.band.id));
+
+        document.getElementById('band-matrix-tbody').innerHTML = BANDS.map(b => {
+          const isSpanned = spanned.has(b.id);
+          const vMin = Math.round(distFromMi(b.targetVolMi[0]));
+          const vMax = Math.round(distFromMi(b.targetVolMi[1]));
+          let status = '<span class="badge badge-muted">—</span>';
+          if (b.id === startId && b.id === endId) status = '<span class="badge badge-cyan">Active Block</span>';
+          else if (b.id === startId) status = '<span class="badge badge-cyan">Start Band</span>';
+          else if (b.id === endId) status = '<span class="badge badge-emerald">Target Unlock</span>';
+          else if (isSpanned) status = '<span class="badge badge-amber">Passed Through</span>';
+
+          return `
+            <tr class="${isSpanned ? 'row-highlight' : ''}">
+              <td><span class="badge ${b.badgeClass}">${b.short} ${b.name}</span></td>
+              <td class="mono" style="font-weight:700;">${b.rangeLabel}</td>
+              <td class="mono">${vMin}–${vMax} ${state.unit}/wk</td>
+              <td>
+                <div class="mini-bar" title="Z2 ${b.split.easy}% | Thr ${b.split.threshold}% | VO2 ${b.split.vo2}% | Str ${b.split.strides}%">
+                  <div style="width:${b.split.easy}%; background:var(--cyan);"></div>
+                  <div style="width:${b.split.threshold}%; background:var(--amber);"></div>
+                  <div style="width:${b.split.vo2}%; background:var(--rose);"></div>
+                  <div style="width:${b.split.strides}%; background:var(--emerald);"></div>
+                </div>
+                <div class="mono" style="font-size:0.66rem; color:var(--text-muted); margin-top:3px;">
+                  Z2 ${b.split.easy}% • Thr ${b.split.threshold}% • VO2 ${b.split.vo2}%${b.split.strides ? ` • Str ${b.split.strides}%` : ''}
+                </div>
+              </td>
+              <td style="color:var(--text-secondary); max-width:290px;">${b.focus}</td>
+              <td>${status}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderCustomRacesList() {
+        const listEl = document.getElementById('race-list');
+        if (state.customRaces.length === 0) {
+          listEl.innerHTML = `<div style="grid-column:1/-1; padding:14px; text-align:center; color:var(--text-muted); font-size:0.78rem; border:1px dashed var(--border); border-radius:12px;">No custom races added yet. Add a B-Race tune-up (like a Parkrun 5K) or an A-Race peak goal above.</div>`;
+          return;
+        }
+        const startD = parseISODate(state.startDateISO);
+        const sorted = [...state.customRaces].sort((a, b) => (a.week * 7 + a.dayIndex) - (b.week * 7 + b.dayIndex));
+
+        listEl.innerHTML = sorted.map(r => {
+          const outOfRange = r.week < 1 || r.week > state.durationWeeks;
+          const rDate = addDays(startD, (r.week - 1) * 7 + r.dayIndex);
+          const isA = r.priority === 'A';
+          return `
+            <div class="race-item ${isA ? 'race-a' : 'race-b'}">
+              <div>
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:4px;">
+                  <span class="badge ${isA ? 'badge-amber' : 'badge-violet'}">${isA ? '★ A-Race / Peak' : '⚑ B-Race / Tune-Up'}</span>
+                  <span class="badge badge-muted mono">${r.distance}</span>
+                  ${outOfRange ? '<span class="badge badge-rose">Outside Plan</span>' : ''}
+                </div>
+                <div style="font-weight:700; font-size:0.86rem;">${escapeHtml(r.name)}</div>
+                <div class="mono" style="font-size:0.72rem; color:var(--text-secondary); margin-top:2px;">
+                  Wk ${r.week} • ${DAY_NAMES[r.dayIndex]}, ${formatShortDate(rDate)}
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm btn-danger" onclick="window._deleteRace('${r.id}')" aria-label="Delete race">✕</button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      /* -----------------------------------------------------------------------
+         8. PURE-SVG CHART 1: DUAL-AXIS PROGRESSION + BAND UPGRADES + RACES
+         ----------------------------------------------------------------------- */
+      function renderChart1() {
+        const svg = document.getElementById('chart1-svg');
+        const wrap = document.getElementById('chart1-wrap');
+        const tooltip = document.getElementById('chart1-tooltip');
+        const W = Math.max(300, wrap.clientWidth);
+        const H = 270;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+        const pad = { top: 24, right: 48, bottom: 28, left: 48 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+        const n = plan.length;
+
+        const times = plan.map(w => w.projected5kSec);
+        const vols = plan.map(w => distFromMi(w.volumeMi));
+        const minT = Math.floor((Math.min(...times) - 20) / 15) * 15;
+        const maxT = Math.ceil((Math.max(...times) + 20) / 15) * 15;
+        const maxV = Math.ceil((Math.max(...vols) * 1.18) / 5) * 5;
+
+        const xAt = i => pad.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+        const yTime = t => pad.top + ((maxT - t) / Math.max(1, maxT - minT)) * plotH;
+        const yVol = v => pad.top + plotH - (v / Math.max(1, maxV)) * plotH;
+
+        let out = '';
+
+        // 1. Shaded Band Regions
+        let zStart = 0;
+        for (let i = 0; i <= n; i++) {
+          if (i === n || plan[i].band.id !== plan[zStart].band.id) {
+            const x1 = zStart === 0 ? pad.left : (xAt(zStart - 1) + xAt(zStart)) / 2;
+            const x2 = i === n ? pad.left + plotW : (xAt(i - 1) + xAt(i)) / 2;
+            const b = plan[zStart].band;
+            out += `<rect x="${x1}" y="${pad.top}" width="${Math.max(0, x2 - x1)}" height="${plotH}" fill="${b.color}" fill-opacity="0.065" />`;
+            if (x2 - x1 > 34) {
+              out += `<text x="${(x1 + x2) / 2}" y="${pad.top + 12}" text-anchor="middle" fill="${b.color}" fill-opacity="0.85" font-size="9.5" font-weight="700">${b.short}</text>`;
+            }
+            zStart = i;
+          }
+        }
+
+        // 2. Gridlines & Left/Right Axis Ticks
+        for (let t = 0; t <= 4; t++) {
+          const y = pad.top + (t / 4) * plotH;
+          const tVal = maxT - (t / 4) * (maxT - minT);
+          const vVal = maxV - (t / 4) * maxV;
+          out += `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="#24324a" stroke-dasharray="3 3" stroke-width="1" />`;
+          out += `<text x="${pad.left - 8}" y="${y + 3}" text-anchor="end" fill="#94a3b8" font-size="10" font-family="ui-monospace, monospace">${formatMMSS(tVal)}</text>`;
+          out += `<text x="${pad.left + plotW + 8}" y="${y + 3}" text-anchor="start" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">${Math.round(vVal)}${state.unit}</text>`;
+        }
+
+        // 3. Volume Bars
+        const barW = Math.max(5, Math.min(20, (plotW / n) * 0.52));
+        plan.forEach((w, i) => {
+          const cx = xAt(i);
+          const y = yVol(distFromMi(w.volumeMi));
+          const h = Math.max(2, pad.top + plotH - y);
+          let fill = 'rgba(34, 211, 238, 0.24)';
+          let stroke = 'rgba(34, 211, 238, 0.5)';
+          if (w.isDeload) {
+            fill = 'rgba(52, 211, 153, 0.26)';
+            stroke = 'rgba(52, 211, 153, 0.58)';
+          } else if (w.isEndTaper || w.hasARace) {
+            fill = 'rgba(251, 191, 36, 0.26)';
+            stroke = 'rgba(251, 191, 36, 0.58)';
+          }
+          out += `<rect x="${cx - barW / 2}" y="${y}" width="${barW}" height="${h}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1" />`;
+        });
+
+        // 4. Band Upgrade Vertical Dashed Lines
+        plan.forEach((w, i) => {
+          if (w.isBandUpgrade) {
+            const cx = xAt(i);
+            out += `<line x1="${cx}" y1="${pad.top}" x2="${cx}" y2="${pad.top + plotH}" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3" />`;
+          }
+        });
+
+        // 5. Projected 5K Time Line
+        const pathD = plan.map((w, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yTime(w.projected5kSec).toFixed(1)}`).join(' ');
+        out += `<path d="${pathD}" fill="none" stroke="#22d3ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`;
+
+        // 6. Nodes, Race Markers & X-Axis Labels
+        const step = n > 18 ? 3 : (n > 11 ? 2 : 1);
+        plan.forEach((w, i) => {
+          const cx = xAt(i);
+          const cy = yTime(w.projected5kSec);
+
+          if (w.isBandUpgrade) {
+            out += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="#34d399" stroke="#090d16" stroke-width="2" />`;
+          } else {
+            out += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="#22d3ee" stroke="#090d16" stroke-width="1.4" />`;
+          }
+
+          if (w.hasARace) {
+            out += `<text x="${cx}" y="${pad.top - 6}" text-anchor="middle" fill="#fbbf24" font-size="13" font-weight="800">★</text>`;
+          } else if (w.hasBRace) {
+            out += `<text x="${cx}" y="${pad.top - 6}" text-anchor="middle" fill="#a78bfa" font-size="12" font-weight="800">⚑</text>`;
+          }
+
+          if (i === 0 || i === n - 1 || w.week % step === 0) {
+            out += `<text x="${cx}" y="${H - 7}" text-anchor="middle" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">W${w.week}</text>`;
+          }
+        });
+
+        // 7. Interactive Hover Hitboxes
+        const hitW = plotW / Math.max(1, n);
+        plan.forEach((w, i) => {
+          const cx = xAt(i);
+          out += `<rect class="c1-hit" data-idx="${i}" x="${cx - hitW / 2}" y="${pad.top}" width="${hitW}" height="${plotH}" fill="transparent" style="cursor:pointer;" />`;
+        });
+
+        svg.innerHTML = out;
+
+        svg.querySelectorAll('.c1-hit').forEach(el => {
+          const show = () => {
+            const i = Number(el.dataset.idx);
+            const w = plan[i];
+            const cx = xAt(i);
+            const racesHtml = w.races.map(r => `<div style="margin-top:4px; color:${r.priority === 'A' ? 'var(--amber)' : 'var(--violet)'}; font-weight:700;">${r.priority === 'A' ? '★' : '⚑'} ${escapeHtml(r.name)} (${r.distance})</div>`).join('');
+            tooltip.innerHTML = `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
+                <strong>Wk ${w.week} • ${w.phase}</strong>
+                <span class="badge ${w.band.badgeClass}">${w.band.short}</span>
+              </div>
+              <div class="mono" style="font-size:0.68rem; color:var(--text-muted); margin-bottom:6px;">${w.dateRangeLabel}</div>
+              <div class="mono" style="display:flex; flex-direction:column; gap:3px;">
+                <div style="display:flex; justify-content:space-between; gap:14px;"><span class="text-muted">Projected 5K:</span><strong class="text-cyan">${formatMMSS(w.projected5kSec)}</strong></div>
+                <div style="display:flex; justify-content:space-between; gap:14px;"><span class="text-muted">5K Lap (${state.lapLengthM}m):</span><strong>${formatLapSingle(w.paces.race, false)}</strong></div>
+                <div style="display:flex; justify-content:space-between; gap:14px;"><span class="text-muted">Volume:</span><strong>${formatDist(w.volumeMi)}</strong></div>
+              </div>
+              ${w.isBandUpgrade ? `<div style="margin-top:6px; padding-top:5px; border-top:1px solid var(--emerald-border); color:var(--emerald); font-weight:700;">↑ Upgrade: ${w.band.name}</div>` : ''}
+              ${racesHtml}
+            `;
+            tooltip.style.display = 'block';
+            const tipW = tooltip.offsetWidth || 200;
+            tooltip.style.left = `${Math.min(W - tipW - 6, Math.max(6, cx - tipW / 2))}px`;
+            tooltip.style.top = '8px';
+          };
+          el.addEventListener('mouseenter', show);
+          el.addEventListener('click', show);
+        });
+        svg.onmouseleave = () => { tooltip.style.display = 'none'; };
+      }
+
+      /* -----------------------------------------------------------------------
+         9. PURE-SVG CHART 2: INTENSITY MIX (BY WEEK OR BY PERFORMANCE BAND)
+         ----------------------------------------------------------------------- */
+      function renderChart2() {
+        const svg = document.getElementById('chart2-svg');
+        const wrap = document.getElementById('chart2-wrap');
+        const tooltip = document.getElementById('chart2-tooltip');
+        const W = Math.max(280, wrap.clientWidth);
+        const H = 270;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+        const items = state.mixView === 'band'
+          ? BANDS.map(b => ({ label: b.short, title: `${b.short} ${b.name}`, meta: b.rangeLabel, split: b.split }))
+          : plan.map(w => ({ label: `W${w.week}`, title: `Wk ${w.week} • ${w.band.short} ${w.band.name}`, meta: `${w.phase} • ${formatDist(w.volumeMi)}`, split: w.split }));
+
+        const pad = { top: 12, right: 10, bottom: 28, left: 34 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+        const n = items.length;
+
+        let out = '';
+        [0, 50, 100].forEach(pct => {
+          const y = pad.top + plotH - (pct / 100) * plotH;
+          out += `<line x1="${pad.left}" y1="${y}" x2="${pad.left + plotW}" y2="${y}" stroke="#24324a" stroke-dasharray="3 3" />`;
+          out += `<text x="${pad.left - 6}" y="${y + 3}" text-anchor="end" fill="#64748b" font-size="9.5" font-family="ui-monospace, monospace">${pct}%</text>`;
+        });
+
+        const gap = state.mixView === 'band' ? 12 : Math.max(2, Math.min(7, (plotW / n) * 0.24));
+        const barW = Math.max(5, (plotW - gap * (n - 1)) / n);
+        const step = n > 18 ? 3 : (n > 10 ? 2 : 1);
+
+        items.forEach((item, i) => {
+          const x = pad.left + i * (barW + gap);
+          const segs = [
+            { val: item.split.easy, color: '#22d3ee' },
+            { val: item.split.threshold, color: '#fbbf24' },
+            { val: item.split.vo2, color: '#fb7185' },
+            { val: item.split.strides, color: '#34d399' }
+          ];
+          let curY = pad.top + plotH;
+          segs.forEach(s => {
+            if (s.val <= 0) return;
+            const h = (s.val / 100) * plotH;
+            curY -= h;
+            out += `<rect x="${x}" y="${curY}" width="${barW}" height="${h}" fill="${s.color}" fill-opacity="0.88" />`;
+          });
+
+          if (state.mixView === 'band' || i === 0 || i === n - 1 || (i + 1) % step === 0) {
+            out += `<text x="${x + barW / 2}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="ui-monospace, monospace">${item.label}</text>`;
+          }
+          out += `<rect class="c2-hit" data-idx="${i}" x="${x}" y="${pad.top}" width="${barW}" height="${plotH}" fill="transparent" style="cursor:pointer;" />`;
+        });
+
+        svg.innerHTML = out;
+
+        svg.querySelectorAll('.c2-hit').forEach(el => {
+          const show = () => {
+            const i = Number(el.dataset.idx);
+            const item = items[i];
+            const x = pad.left + i * (barW + gap) + barW / 2;
+            tooltip.innerHTML = `
+              <div style="font-weight:700; margin-bottom:2px;">${item.title}</div>
+              <div class="mono" style="font-size:0.68rem; color:var(--text-muted); margin-bottom:6px;">${item.meta}</div>
+              <div class="mono" style="display:flex; flex-direction:column; gap:2px;">
+                <div style="display:flex; justify-content:space-between; gap:12px;"><span class="text-cyan">Zone 2 Easy:</span><strong>${item.split.easy}%</strong></div>
+                <div style="display:flex; justify-content:space-between; gap:12px;"><span class="text-amber">Threshold:</span><strong>${item.split.threshold}%</strong></div>
+                <div style="display:flex; justify-content:space-between; gap:12px;"><span class="text-rose">VO2 / Speed:</span><strong>${item.split.vo2}%</strong></div>
+                <div style="display:flex; justify-content:space-between; gap:12px;"><span class="text-emerald">Strides:</span><strong>${item.split.strides}%</strong></div>
+              </div>
+            `;
+            tooltip.style.display = 'block';
+            const tipW = tooltip.offsetWidth || 180;
+            tooltip.style.left = `${Math.min(W - tipW - 6, Math.max(6, x - tipW / 2))}px`;
+            tooltip.style.top = '8px';
+          };
+          el.addEventListener('mouseenter', show);
+          el.addEventListener('click', show);
+        });
+        svg.onmouseleave = () => { tooltip.style.display = 'none'; };
+      }
+
+      /* -----------------------------------------------------------------------
+         10. WEEKLY SCHEDULE & INLINE LAP SPLIT BADGES RENDERER
+         ----------------------------------------------------------------------- */
+      function updateCompletionBar() {
+        let total = 0, done = 0;
+        plan.forEach(w => {
+          w.schedule.forEach(d => {
+            if (d.type !== 'rest') {
+              total++;
+              if (state.completed[`w${w.week}-d${d.dayIndex}`]) done++;
+            }
+          });
+        });
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        document.getElementById('progress-text').textContent = `${done} / ${total} runs (${pct}%)`;
+        document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+      }
+
+      function renderWeeksSchedule() {
+        updateCompletionBar();
+        const container = document.getElementById('weeks-container');
+        const expandedSet = new Set(state.expandedWeeks);
+
+        const filtered = plan.filter(w => {
+          if (state.weekFilter === 'upgrades') return w.isBandUpgrade;
+          if (state.weekFilter === 'races') return w.races.length > 0;
+          if (state.weekFilter === 'recovery') return w.isDeload || w.isEndTaper || w.hasARace;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="card" style="text-align:center; color:var(--text-secondary);">No weeks match this filter. <button class="btn btn-sm" style="margin-left:8px;" onclick="window._setFilter('all')">Show All Weeks</button></div>`;
+          return;
+        }
+
+        const dayBadgeClass = {
+          easy: 'badge-cyan',
+          threshold: 'badge-amber',
+          vo2: 'badge-rose',
+          strides: 'badge-emerald',
+          arace: 'badge-amber',
+          brace: 'badge-violet',
+          rest: 'badge-muted'
+        };
+
+        const phaseBadgeClass = {
+          Base: 'badge-cyan',
+          Build: 'badge-blue',
+          Deload: 'badge-emerald',
+          Peak: 'badge-amber',
+          Taper: 'badge-rose',
+          'A-Race Taper': 'badge-amber'
+        };
+
+        container.innerHTML = filtered.map(w => {
+          const isOpen = expandedSet.has(w.week);
+          const runDays = w.schedule.filter(d => d.type !== 'rest');
+          const doneDays = runDays.filter(d => state.completed[`w${w.week}-d${d.dayIndex}`]).length;
+          const cardCls = w.hasARace ? 'has-arace' : (w.isBandUpgrade ? 'has-upgrade' : '');
+
+          const thrMidMi = (w.paces.threshold[0] + w.paces.threshold[1]) / 2;
+
+          return `
+            <div class="week-card ${cardCls}">
+              <button type="button" class="week-summary-btn" onclick="window._toggleWeek(${w.week})">
+                <div class="week-left">
+                  <span class="week-num-box">Wk ${w.week}</span>
+                  <span class="week-dates">${w.dateRangeLabel}</span>
+                  <span class="badge ${phaseBadgeClass[w.phase] || 'badge-muted'}">${w.phase}</span>
+                  <span class="badge ${w.band.badgeClass}">${w.band.short} ${w.band.name}</span>
+                  ${w.isBandUpgrade ? '<span class="badge badge-emerald">↑ Band Upgrade</span>' : ''}
+                  ${w.races.map(r => `<span class="badge ${r.priority === 'A' ? 'badge-amber' : 'badge-violet'}">${r.priority === 'A' ? '★' : '⚑'} ${escapeHtml(r.name)}</span>`).join('')}
+                </div>
+
+                <div class="week-right">
+                  <div style="text-align:right;" class="mono">
+                    <div style="font-weight:800; font-size:0.86rem;">${formatDist(w.volumeMi)}</div>
+                    <div style="font-size:0.71rem; color:var(--text-secondary);">Proj: <span class="text-cyan">${formatMMSS(w.projected5kSec)}</span></div>
+                  </div>
+                  <div class="mono" style="font-size:0.72rem; color:${doneDays === runDays.length && runDays.length ? 'var(--emerald)' : 'var(--text-muted)'}; min-width:44px; text-align:right;">
+                    ${doneDays}/${runDays.length}
+                  </div>
+                  <span class="week-chevron ${isOpen ? 'open' : ''}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+                  </span>
+                </div>
+              </button>
+
+              ${isOpen ? `
+                <div class="week-body">
+                  <div class="week-paces-bar">
+                    <div class="mono">
+                      ${state.lapLengthM}m Lap Targets —
+                      <span class="text-cyan">Z2 ${formatLapRange(w.paces.easy[0], w.paces.easy[1], false)}</span> •
+                      <span class="text-amber">Thr ${formatLapSingle(thrMidMi, false)}</span> •
+                      <span class="text-rose">5K/VO2 ${formatLapSingle(w.paces.race, false)}</span>
+                    </div>
+                    <div class="mono" style="color:${doneDays === runDays.length ? 'var(--emerald)' : 'var(--text-secondary)'}; font-weight:700;">
+                      ${doneDays === runDays.length ? '✓ Week Complete' : `${doneDays} of ${runDays.length} runs logged`}
+                    </div>
+                  </div>
+
+                  <div class="days-schedule-grid">
+                    ${w.schedule.map(d => {
+                      const key = `w${w.week}-d${d.dayIndex}`;
+                      const checked = Boolean(state.completed[key]);
+                      const isRest = d.type === 'rest';
+                      const extraCls = [
+                        isRest ? 'is-rest' : '',
+                        checked ? 'is-done' : '',
+                        d.type === 'arace' ? 'is-arace' : '',
+                        d.type === 'brace' ? 'is-brace' : ''
+                      ].join(' ');
+                      return `
+                        <div class="day-card ${extraCls}">
+                          <div>
+                            <div class="day-top">
+                              <span class="mono" style="font-size:0.72rem; font-weight:700; color:var(--text-secondary);">${d.dayName} <span style="color:var(--text-muted); font-weight:500;">${d.dateLabel}</span></span>
+                              ${!isRest ? `
+                                <label class="check-wrap" title="Mark workout complete">
+                                  <input type="checkbox" ${checked ? 'checked' : ''} onchange="window._toggleDone('${key}')" />
+                                </label>
+                              ` : '<span class="mono" style="font-size:0.66rem; color:var(--text-muted);">OFF</span>'}
+                            </div>
+                            <span class="badge ${dayBadgeClass[d.type] || 'badge-muted'}">${d.badge}</span>
+                            <h4 class="day-title">${escapeHtml(d.title)}</h4>
+                            ${d.lapSplitText ? `<div class="lap-split-pill ${d.lapPillClass}" title="Target split for your ${state.lapLengthM}m lap">⏱ ${escapeHtml(d.lapSplitText)}</div>` : ''}
+                            <p class="day-desc">${escapeHtml(d.details)}</p>
+                          </div>
+                          <div class="day-footer mono">
+                            <strong style="color:${isRest ? 'var(--text-muted)' : 'var(--text-primary)'};">${isRest ? '0' : formatDist(d.distanceMi)}</strong>
+                            <span style="color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:115px;" title="${d.paceText}">${d.paceText}</span>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      /* -----------------------------------------------------------------------
+         11. EXPORT (.MD & .CSV WITH CUSTOM LAP LENGTH & LAP SPLITS) + TOASTS
+         ----------------------------------------------------------------------- */
+      function showToast(msg) {
+        const stack = document.getElementById('toast-stack');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      }
+
+      function triggerDownload(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportMarkdown() {
+        const first = plan[0];
+        const last = plan[plan.length - 1];
+        const taperLabels = { none: 'None (Continuous Block)', '1wk': '1-Week Mini-Taper', '2wk': '2-Week Peak Taper' };
+        let md = `# 5K Band Progression Plan v3 (${state.durationWeeks} Weeks)\n\n`;
+        md += `- **Dates:** ${formatShortDate(first.startDate)} – ${formatShortDate(last.endDate)}\n`;
+        md += `- **Start 5K:** ${formatMMSS(first.projected5kSec)} (${formatPaceFromMiSec(first.paces.race)})\n`;
+        md += `- **Projected Finish 5K:** ${formatMMSS(last.projected5kSec)} (${formatPaceFromMiSec(last.paces.race)})\n`;
+        md += `- **Band Progression:** ${first.band.short} ${first.band.name} → ${last.band.short} ${last.band.name}\n`;
+        md += `- **Custom Track / Loop Lap Length:** ${state.lapLengthM}m (5K = ${(5000 / state.lapLengthM).toFixed(2)} laps, 1 km = ${(1000 / state.lapLengthM).toFixed(2)} laps, 1 mi = ${(METERS_PER_MI / state.lapLengthM).toFixed(2)} laps)\n`;
+        md += `- **End-of-Plan Taper:** ${taperLabels[state.taperMode]}\n`;
+        if (state.customRaces.length) {
+          md += `- **Custom Races:** ${state.customRaces.map(r => `${r.name} (${r.priority}-Race, ${r.distance}, Wk ${r.week} ${DAY_NAMES[r.dayIndex]})`).join('; ')}\n`;
+        }
+        md += `\n`;
+
+        plan.forEach(w => {
+          const tags = [
+            w.isBandUpgrade ? 'BAND UPGRADE' : '',
+            ...w.races.map(r => `${r.priority}-RACE: ${r.name}`)
+          ].filter(Boolean).join(' | ');
+          md += `## Week ${w.week} (${w.dateRangeLabel}) — ${w.phase} | ${w.band.short} ${w.band.name} | ${formatDist(w.volumeMi)} | Proj 5K: ${formatMMSS(w.projected5kSec)}${tags ? ` [${tags}]` : ''}\n`;
+          w.schedule.forEach(d => {
+            const distStr = d.type === 'rest' ? 'Rest' : `${formatDist(d.distanceMi)} @ ${d.paceText}`;
+            const lapStr = d.lapSplitText ? ` | **Lap Split:** \`${d.lapSplitText}\`` : '';
+            md += `- **${d.dayName} ${d.dateLabel} (${d.badge}):** ${d.title} — *${distStr}*${lapStr}. ${d.details}\n`;
+          });
+          md += `\n`;
+        });
+
+        triggerDownload(`5k-band-plan-v3-${state.lapLengthM}m-${state.durationWeeks}wk.md`, md, 'text/markdown;charset=utf-8');
+        showToast('Exported Markdown (.md) with lap splits');
+      }
+
+      function exportCSV() {
+        const rows = [[
+          'Week', 'Date', 'Day', 'Phase', 'Band', 'Band Upgrade', 'Projected 5K',
+          'Lap Length (m)', 'Workout Type', 'Title', `Distance (${state.unit})`,
+          'Target Pace', `Target Lap Split (${state.lapLengthM}m)`, 'Completed', 'Instructions'
+        ]];
+        plan.forEach(w => {
+          w.schedule.forEach(d => {
+            const done = state.completed[`w${w.week}-d${d.dayIndex}`] ? 'YES' : 'NO';
+            rows.push([
+              w.week, d.dateLabel, d.dayName, w.phase, `${w.band.short} ${w.band.name}`,
+              w.isBandUpgrade ? 'YES' : 'NO', formatMMSS(w.projected5kSec),
+              state.lapLengthM, d.badge, d.title,
+              d.type === 'rest' ? '0' : distFromMi(d.distanceMi).toFixed(1),
+              d.paceText, d.lapSplitText || '—', done, d.details
+            ]);
+          });
+        });
+        const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        triggerDownload(`5k-band-plan-v3-${state.lapLengthM}m-${state.durationWeeks}wk.csv`, csv, 'text/csv;charset=utf-8');
+        showToast('Exported CSV (.csv) with lap splits');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* -----------------------------------------------------------------------
+         12. MASTER REBUILD & EVENT HANDLERS
+         ----------------------------------------------------------------------- */
+      function rebuildAll() {
+        plan = generatePlan();
+        syncControlsUI();
+        renderSummaryDashboard();
+        renderBandMatrix();
+        renderCustomRacesList();
+        renderChart1();
+        renderChart2();
+        renderWeeksSchedule();
+        saveState();
+      }
+
+      window._toggleWeek = function (wk) {
+        const idx = state.expandedWeeks.indexOf(wk);
+        if (idx >= 0) state.expandedWeeks.splice(idx, 1);
+        else state.expandedWeeks.push(wk);
+        saveState();
+        renderWeeksSchedule();
+      };
+
+      window._toggleDone = function (key) {
+        if (state.completed[key]) delete state.completed[key];
+        else state.completed[key] = true;
+        saveState();
+        renderWeeksSchedule();
+      };
+
+      window._setFilter = function (f) {
+        state.weekFilter = f;
+        syncControlsUI();
+        renderWeeksSchedule();
+        saveState();
+      };
+
+      window._deleteRace = function (id) {
+        state.customRaces = state.customRaces.filter(r => r.id !== id);
+        rebuildAll();
+        showToast('Custom race removed');
+      };
+
+      function handleTimeInput() {
+        const m = parseInt(document.getElementById('time-min').value, 10) || 0;
+        const s = Math.min(59, Math.max(0, parseInt(document.getElementById('time-sec').value, 10) || 0));
+        const total = m * 60 + s;
+        const err = document.getElementById('fitness-error');
+        if (total < 780 || total > 2700) {
+          err.textContent = 'Enter a 5K time between 13:00 and 45:00.';
+          err.classList.remove('hidden');
+          return;
+        }
+        err.classList.add('hidden');
+        state.start5kSec = total;
+        rebuildAll();
+      }
+
+      function handlePaceInput() {
+        const m = parseInt(document.getElementById('pace-min').value, 10) || 0;
+        const s = Math.min(59, Math.max(0, parseInt(document.getElementById('pace-sec').value, 10) || 0));
+        const paceSec = m * 60 + s;
+        const fiveKSec = Math.round(state.unit === 'mi' ? paceSec * FIVE_K_MI : paceSec * 5.0);
+        const err = document.getElementById('fitness-error');
+        if (fiveKSec < 780 || fiveKSec > 2700) {
+          err.textContent = 'Pace corresponds to a 5K outside 13:00–45:00.';
+          err.classList.remove('hidden');
+          return;
+        }
+        err.classList.add('hidden');
+        state.start5kSec = fiveKSec;
+        rebuildAll();
+      }
+
+      function wireEvents() {
+        // Units
+        document.getElementById('unit-mi-btn').addEventListener('click', () => {
+          if (state.unit !== 'mi') { state.unit = 'mi'; rebuildAll(); }
+        });
+        document.getElementById('unit-km-btn').addEventListener('click', () => {
+          if (state.unit !== 'km') { state.unit = 'km'; rebuildAll(); }
+        });
+
+        // Synced Time & Pace inputs
+        document.getElementById('time-min').addEventListener('input', handleTimeInput);
+        document.getElementById('time-sec').addEventListener('input', handleTimeInput);
+        document.getElementById('pace-min').addEventListener('input', handlePaceInput);
+        document.getElementById('pace-sec').addEventListener('input', handlePaceInput);
+
+        // Start Date
+        document.getElementById('start-date-input').addEventListener('change', (e) => {
+          if (!e.target.value) return;
+          const snapped = snapToMondayISO(e.target.value);
+          if (snapped !== e.target.value) showToast(`Aligned start date to Monday (${snapped})`);
+          state.startDateISO = snapped;
+          rebuildAll();
+        });
+
+        // Duration slider & number
+        document.getElementById('duration-slider').addEventListener('input', (e) => {
+          state.durationWeeks = Number(e.target.value);
+          rebuildAll();
+        });
+        document.getElementById('duration-num').addEventListener('change', (e) => {
+          state.durationWeeks = Math.min(26, Math.max(8, parseInt(e.target.value, 10) || 16));
+          rebuildAll();
+        });
+
+        // Starting Volume
+        document.getElementById('volume-slider').addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          state.startVolumeMi = state.unit === 'mi' ? val : val / KM_PER_MI;
+          rebuildAll();
+        });
+
+        // Days per week
+        document.querySelectorAll('.day-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.daysPerWeek = Number(btn.dataset.days);
+            rebuildAll();
+          });
+        });
+
+        // Taper mode
+        document.getElementById('taper-select').addEventListener('change', (e) => {
+          state.taperMode = e.target.value;
+          rebuildAll();
+        });
+
+        // NEW: Custom Lap Length input & presets
+        const lapInput = document.getElementById('lap-length-input');
+        const lapErr = document.getElementById('lap-error');
+        lapInput.addEventListener('input', (e) => {
+          const val = parseInt(e.target.value, 10);
+          if (isNaN(val) || val < 50 || val > 5000) {
+            lapErr.classList.remove('hidden');
+            return;
+          }
+          lapErr.classList.add('hidden');
+          state.lapLengthM = val;
+          rebuildAll();
+        });
+        document.querySelectorAll('.lap-preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            lapErr.classList.add('hidden');
+            state.lapLengthM = Number(btn.dataset.lap);
+            lapInput.value = state.lapLengthM;
+            rebuildAll();
+          });
+        });
+
+        // NEW: Lap Reference Card fitness mode toggle & week select
+        document.querySelectorAll('#ref-mode-toggle button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.refMode = btn.dataset.ref;
+            syncControlsUI();
+            renderLapReferenceCard();
+            saveState();
+          });
+        });
+        document.getElementById('ref-week-select').addEventListener('change', (e) => {
+          state.refWeekNum = Number(e.target.value) || 1;
+          renderLapReferenceCard();
+          saveState();
+        });
+
+        // Mix chart toggle
+        document.getElementById('mix-week-btn').addEventListener('click', () => {
+          state.mixView = 'week'; syncControlsUI(); renderChart2(); saveState();
+        });
+        document.getElementById('mix-band-btn').addEventListener('click', () => {
+          state.mixView = 'band'; syncControlsUI(); renderChart2(); saveState();
+        });
+
+        // Race scheduling mode
+        document.getElementById('race-mode-date-btn').addEventListener('click', () => {
+          state.raceInputMode = 'date'; syncControlsUI(); saveState();
+        });
+        document.getElementById('race-mode-week-btn').addEventListener('click', () => {
+          state.raceInputMode = 'week'; syncControlsUI(); saveState();
+        });
+        document.getElementById('race-date').addEventListener('input', updateRacePreviewSlot);
+        document.getElementById('race-week-select').addEventListener('change', updateRacePreviewSlot);
+        document.getElementById('race-day-select').addEventListener('change', updateRacePreviewSlot);
+
+        // Add Custom Race Form
+        document.getElementById('race-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameEl = document.getElementById('race-name');
+          const name = nameEl.value.trim();
+          if (!name) return;
+
+          let wk, dayIdx;
+          if (state.raceInputMode === 'date') {
+            const startD = parseISODate(state.startDateISO);
+            const rDate = parseISODate(document.getElementById('race-date').value);
+            const diffDays = Math.round((rDate - startD) / 86400000);
+            if (diffDays < 0 || diffDays >= state.durationWeeks * 7) {
+              showToast('Choose a race date within the plan date range.');
+              return;
+            }
+            wk = Math.floor(diffDays / 7) + 1;
+            dayIdx = diffDays % 7;
+          } else {
+            wk = Number(document.getElementById('race-week-select').value) || 1;
+            dayIdx = Number(document.getElementById('race-day-select').value) || 5;
+          }
+
+          const distance = document.getElementById('race-distance').value;
+          const priority = document.getElementById('race-priority').value;
+
+          state.customRaces.push({
+            id: `r_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name, week: wk, dayIndex: dayIdx, distance, priority
+          });
+          if (!state.expandedWeeks.includes(wk)) state.expandedWeeks.push(wk);
+          nameEl.value = '';
+          rebuildAll();
+          showToast(`Added ${priority}-Race "${name}" on Wk ${wk} ${DAY_NAMES[dayIdx]}`);
+        });
+
+        // Band Matrix collapse toggle
+        document.getElementById('toggle-matrix-btn').addEventListener('click', () => {
+          state.matrixOpen = !state.matrixOpen;
+          syncControlsUI();
+          saveState();
+        });
+
+        // Week filters
+        document.querySelectorAll('#week-filters button').forEach(btn => {
+          btn.addEventListener('click', () => window._setFilter(btn.dataset.filter));
+        });
+
+        // Expand / Collapse All weeks
+        const toggleAllBtn = document.getElementById('toggle-all-weeks-btn');
+        toggleAllBtn.addEventListener('click', () => {
+          if (state.expandedWeeks.length < plan.length) {
+            state.expandedWeeks = plan.map(w => w.week);
+            toggleAllBtn.textContent = 'Collapse All';
+          } else {
+            state.expandedWeeks = [1];
+            toggleAllBtn.textContent = 'Expand All';
+          }
+          saveState();
+          renderWeeksSchedule();
+        });
+
+        // Exports
+        document.getElementById('export-md-btn').addEventListener('click', exportMarkdown);
+        document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
+
+        // Reset Modal
+        const modal = document.getElementById('reset-modal');
+        document.getElementById('open-reset-btn').addEventListener('click', () => modal.classList.add('open'));
+        document.getElementById('modal-cancel-btn').addEventListener('click', () => modal.classList.remove('open'));
+        document.getElementById('modal-clear-checks-btn').addEventListener('click', () => {
+          state.completed = {};
+          modal.classList.remove('open');
+          rebuildAll();
+          showToast('Workout progress cleared');
+        });
+        document.getElementById('modal-full-reset-btn').addEventListener('click', () => {
+          state = getDefaultState();
+          try { localStorage.removeItem(STORAGE_KEY); } catch (err) { console.warn('LocalStorage clear failed:', err); }
+          modal.classList.remove('open');
+          rebuildAll();
+          showToast('Plan reset to defaults');
+        });
+
+        // Responsive SVG redraw
+        let rTimer;
+        window.addEventListener('resize', () => {
+          clearTimeout(rTimer);
+          rTimer = setTimeout(() => {
+            renderChart1();
+            renderChart2();
+          }, 120);
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        wireEvents();
+        rebuildAll();
+      });
+    })();
+  </script>
+</body>
+</html>
