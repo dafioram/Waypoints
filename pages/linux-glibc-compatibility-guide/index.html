@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Linux Distro &amp; glibc Compatibility Guide — Waypoints</title>
+<link rel="stylesheet" href="../../assets/page.css" />
+<script type="application/json" id="page-meta">
+{
+  "title": "Linux Distro & glibc Compatibility Guide",
+  "description": "Reference matrix mapping major Linux distributions and releases to their shipped glibc, GCC/GLIBCXX, Linux kernel, Mesa, Python, and support lifecycle status, plus Mesa-to-Vulkan milestones.",
+  "tags": ["linux", "glibc", "mesa", "vulkan", "development", "reference-guide"],
+  "date": "2026-12-02"
+}
+</script>
+<style>
+  :root {
+    --bg: #0f1318;
+    --surface: #161c24;
+    --surface-alt: #1d2530;
+    --border: #2a3441;
+    --text: #e6edf3;
+    --muted: #9aa7b8;
+    --accent: #e5534b;
+    --accent-dim: rgba(229, 83, 75, 0.16);
+    --teal: #3fb9a8;
+    --teal-dim: rgba(63, 185, 168, 0.16);
+    --gold: #d4af37;
+    --gold-dim: rgba(212, 175, 55, 0.16);
+    --blue: #58a6ff;
+    --blue-dim: rgba(88, 166, 255, 0.16);
+    --radius: 8px;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+  }
+
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+
+  header.page-header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.9rem;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  .subtitle {
+    margin: 0 0 1.1rem;
+    color: var(--muted);
+    font-size: 0.96rem;
+  }
+
+  .filter-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .filter-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    min-width: 58px;
+  }
+
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+    flex: 1 1 320px;
+  }
+
+  .pill {
+    background: var(--surface-alt);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.32rem 0.72rem;
+    font-size: 0.82rem;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .pill:hover {
+    color: var(--text);
+    border-color: var(--teal);
+  }
+
+  .pill.active {
+    background: var(--teal-dim);
+    border-color: var(--teal);
+    color: var(--teal);
+    font-weight: 600;
+  }
+
+  .pill[data-status].active {
+    background: var(--blue-dim);
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+
+  .search-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .search-input {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.42rem 0.75rem;
+    font-size: 0.88rem;
+    font-family: inherit;
+    min-width: 240px;
+    flex: 1 1 280px;
+    max-width: 420px;
+  }
+
+  .search-input:focus {
+    outline: none;
+    border-color: var(--teal);
+  }
+
+  .result-count {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  nav.toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.75rem;
+  }
+
+  nav.toc a {
+    text-decoration: none;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.84rem;
+  }
+
+  nav.toc a:hover {
+    color: var(--text);
+    border-color: var(--teal);
+  }
+
+  section {
+    margin-bottom: 2.5rem;
+    scroll-margin-top: 1.5rem;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.9rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    color: var(--text);
+  }
+
+  h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1.05rem;
+    color: var(--gold);
+  }
+
+  .callout {
+    background: var(--surface);
+    border-left: 3px solid var(--teal);
+    padding: 0.75rem 1rem;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    margin: 0 0 1rem;
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+
+  .callout.warn {
+    border-left-color: var(--accent);
+  }
+
+  .callout strong {
+    color: var(--text);
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 0.6rem 0.72rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th {
+    background: var(--surface-alt);
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .distro-name {
+    font-weight: 600;
+    color: var(--text);
+    display: block;
+  }
+
+  .distro-sub {
+    font-size: 0.79rem;
+    color: var(--muted);
+  }
+
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.84rem;
+  }
+
+  .glibc-ver {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: var(--teal);
+    white-space: nowrap;
+  }
+
+  .musl-ver {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: var(--gold);
+    white-space: nowrap;
+  }
+
+  .sub-meta {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 0.1rem;
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 0.73rem;
+    padding: 0.12rem 0.48rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .tag.active {
+    background: var(--teal-dim);
+    border-color: var(--teal);
+    color: var(--teal);
+  }
+
+  .tag.maint {
+    background: var(--gold-dim);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .tag.eol {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #f08a84;
+  }
+
+  .tag.rolling {
+    background: var(--blue-dim);
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+
+  .note-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .note-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.9rem 1rem;
+  }
+
+  .note-card h3 {
+    margin: 0 0 0.45rem;
+    font-size: 0.98rem;
+  }
+
+  .note-card p {
+    margin: 0 0 0.45rem;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+
+  .note-card p:last-child {
+    margin-bottom: 0;
+  }
+
+  .note-card strong {
+    color: var(--text);
+  }
+
+  pre.cmd {
+    margin: 0.45rem 0 0;
+    padding: 0.55rem 0.7rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    color: var(--text);
+    line-height: 1.45;
+  }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85em;
+    background: var(--surface-alt);
+    padding: 0.08rem 0.3rem;
+    border-radius: 4px;
+    color: var(--text);
+  }
+
+  .hidden-row {
+    display: none;
+  }
+
+  .empty-state {
+    display: none;
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  @media print {
+    body {
+      background: #fff;
+      color: #000;
+    }
+    .kb-topbar, .filter-bar, nav.toc {
+      display: none !important;
+    }
+    .table-wrap, .callout, .note-card, pre.cmd {
+      background: #fff;
+      border-color: #ccc;
+      color: #000;
+    }
+    th, .distro-name, .glibc-ver, .musl-ver, .callout strong, .note-card strong, h1, h2, h3 {
+      color: #000;
+    }
+    .subtitle, .distro-sub, .sub-meta, .callout, .note-card p, .tag, code {
+      color: #333;
+      border-color: #bbb;
+      background: #f5f5f5;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="kb-topbar" href="../../index.html">← Waypoints</a>
+
+<main>
+  <header class="page-header">
+    <h1>Linux Distro &amp; glibc Compatibility Guide</h1>
+    <p class="subtitle">
+      Reference matrix mapping major Linux releases to their shipped <strong>glibc</strong>, <strong>GCC / max <code>GLIBCXX</code></strong>, <strong>Linux kernel</strong>, <strong>Mesa</strong>, <strong>default Python 3</strong>, and <strong>support status</strong> (accurate as of December 2026).
+    </p>
+    <div class="filter-bar">
+      <div class="filter-row">
+        <span class="filter-label">Distro</span>
+        <div class="filter-pills" role="group" aria-label="Filter by distribution family">
+          <button type="button" class="pill active" data-distro="all">All Distros</button>
+          <button type="button" class="pill" data-distro="debian">Debian</button>
+          <button type="button" class="pill" data-distro="ubuntu">Ubuntu / Mint</button>
+          <button type="button" class="pill" data-distro="rhel">RHEL / Clones</button>
+          <button type="button" class="pill" data-distro="fedora">Fedora</button>
+          <button type="button" class="pill" data-distro="suse">openSUSE / SLES</button>
+          <button type="button" class="pill" data-distro="amazon">Amazon Linux</button>
+          <button type="button" class="pill" data-distro="rolling">Rolling &amp; musl</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">Status</span>
+        <div class="filter-pills" role="group" aria-label="Filter by support status">
+          <button type="button" class="pill active" data-status="all">Any Status</button>
+          <button type="button" class="pill" data-status="active">Active / LTS</button>
+          <button type="button" class="pill" data-status="maint">Maintenance / ESM</button>
+          <button type="button" class="pill" data-status="eol">EOL</button>
+        </div>
+      </div>
+      <div class="search-row">
+        <input type="search" id="search" class="search-input" placeholder="Search distro, glibc (e.g. 2.39), GLIBCXX, kernel, Mesa, Python..." aria-label="Search compatibility matrix" />
+        <div class="result-count" id="result-count"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Sections">
+    <a href="#glibc-matrix">glibc Compatibility Matrix</a>
+    <a href="#rolling-musl">Rolling &amp; musl Distros</a>
+    <a href="#mesa-vulkan">Mesa &amp; Vulkan Support</a>
+    <a href="#build-floors">Choosing a Build Floor</a>
+    <a href="#diagnostics">Quick Diagnostic Commands</a>
+  </nav>
+
+  <section id="glibc-matrix">
+    <div class="section-head">
+      <h2>Major Fixed-Release Distros (glibc)</h2>
+    </div>
+    <p class="callout">
+      <strong>Backward compatibility rule:</strong> Binaries compiled against an <em>older</em> <code>glibc</code> and <code>GLIBCXX</code> generally run on <em>newer</em> distros, but binaries compiled on a newer distro will fail on older ones with <code>GLIBC_2.xx not found</code> or <code>GLIBCXX_3.4.xx not found</code>.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Distribution &amp; Release</th>
+            <th>Year</th>
+            <th>glibc</th>
+            <th>GCC &amp; Max GLIBCXX</th>
+            <th>Linux Kernel (GA)</th>
+            <th>Mesa (GA / Updates)</th>
+            <th>Python 3</th>
+            <th>Support Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- DEBIAN -->
+          <tr data-row data-distro="debian" data-status="active">
+            <td>
+              <span class="distro-name">Debian 13 "Trixie"</span>
+              <span class="distro-sub">Current Stable</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="glibc-ver">2.41</td>
+            <td class="mono">GCC 14.2<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.12 LTS</td>
+            <td class="mono">25.0.7<span class="sub-meta">bpo: 26.1.6</span></td>
+            <td class="mono">3.13</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Full Aug 2028 · LTS Jun 2030</span></td>
+          </tr>
+          <tr data-row data-distro="debian" data-status="maint">
+            <td>
+              <span class="distro-name">Debian 12 "Bookworm"</span>
+              <span class="distro-sub">Oldstable (LTS)</span>
+            </td>
+            <td class="mono">2023</td>
+            <td class="glibc-ver">2.36</td>
+            <td class="mono">GCC 12.2<span class="sub-meta">GLIBCXX_3.4.30</span></td>
+            <td class="mono">6.1 LTS</td>
+            <td class="mono">22.3.6<span class="sub-meta">bpo: 25.0.7</span></td>
+            <td class="mono">3.11</td>
+            <td><span class="tag maint">LTS Security</span><span class="sub-meta">LTS until Jun 2028</span></td>
+          </tr>
+          <tr data-row data-distro="debian" data-status="eol">
+            <td>
+              <span class="distro-name">Debian 11 "Bullseye"</span>
+              <span class="distro-sub">Oldoldstable</span>
+            </td>
+            <td class="mono">2021</td>
+            <td class="glibc-ver">2.31</td>
+            <td class="mono">GCC 10.2<span class="sub-meta">GLIBCXX_3.4.28</span></td>
+            <td class="mono">5.10 LTS</td>
+            <td class="mono">20.3.5</td>
+            <td class="mono">3.9</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">LTS ended Aug 2026 (ELTS)</span></td>
+          </tr>
+          <tr data-row data-distro="debian" data-status="eol">
+            <td>
+              <span class="distro-name">Debian 10 "Buster"</span>
+              <span class="distro-sub">Legacy</span>
+            </td>
+            <td class="mono">2019</td>
+            <td class="glibc-ver">2.28</td>
+            <td class="mono">GCC 8.3<span class="sub-meta">GLIBCXX_3.4.25</span></td>
+            <td class="mono">4.19 LTS</td>
+            <td class="mono">18.3.6</td>
+            <td class="mono">3.7</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">LTS ended Jun 2024</span></td>
+          </tr>
+          <tr data-row data-distro="debian" data-status="eol">
+            <td>
+              <span class="distro-name">Debian 9 "Stretch"</span>
+              <span class="distro-sub">Legacy</span>
+            </td>
+            <td class="mono">2017</td>
+            <td class="glibc-ver">2.24</td>
+            <td class="mono">GCC 6.3<span class="sub-meta">GLIBCXX_3.4.22</span></td>
+            <td class="mono">4.9 LTS</td>
+            <td class="mono">13.0.6</td>
+            <td class="mono">3.5</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">LTS ended Jun 2022</span></td>
+          </tr>
+
+          <!-- UBUNTU & LINUX MINT -->
+          <tr data-row data-distro="ubuntu" data-status="active">
+            <td>
+              <span class="distro-name">Ubuntu 26.04 LTS "Resolute"</span>
+              <span class="distro-sub">Also Linux Mint 23 base</span>
+            </td>
+            <td class="mono">2026</td>
+            <td class="glibc-ver">2.43</td>
+            <td class="mono">GCC 15.2<span class="sub-meta">GLIBCXX_3.4.34</span></td>
+            <td class="mono">7.0</td>
+            <td class="mono">25.2<span class="sub-meta">HWE updates</span></td>
+            <td class="mono">3.14</td>
+            <td><span class="tag active">Active LTS</span><span class="sub-meta">Std Apr 2031 · Pro 2036</span></td>
+          </tr>
+          <tr data-row data-distro="ubuntu" data-status="eol">
+            <td>
+              <span class="distro-name">Ubuntu 25.10 "Questing"</span>
+              <span class="distro-sub">Interim Release (9 mo)</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="glibc-ver">2.42</td>
+            <td class="mono">GCC 15.2<span class="sub-meta">GLIBCXX_3.4.34</span></td>
+            <td class="mono">6.17</td>
+            <td class="mono">25.2</td>
+            <td class="mono">3.13</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Ended Jul 2026</span></td>
+          </tr>
+          <tr data-row data-distro="ubuntu" data-status="active">
+            <td>
+              <span class="distro-name">Ubuntu 24.04 LTS "Noble"</span>
+              <span class="distro-sub">Also Linux Mint 22 base</span>
+            </td>
+            <td class="mono">2024</td>
+            <td class="glibc-ver">2.39</td>
+            <td class="mono">GCC 13.2 / 14<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.8<span class="sub-meta">HWE up to 7.0</span></td>
+            <td class="mono">24.0<span class="sub-meta">HWE up to 25.2</span></td>
+            <td class="mono">3.12</td>
+            <td><span class="tag active">Active LTS</span><span class="sub-meta">Std May 2029 · Pro 2034</span></td>
+          </tr>
+          <tr data-row data-distro="ubuntu" data-status="active">
+            <td>
+              <span class="distro-name">Ubuntu 22.04 LTS "Jammy"</span>
+              <span class="distro-sub">Also Linux Mint 21 base</span>
+            </td>
+            <td class="mono">2022</td>
+            <td class="glibc-ver">2.35</td>
+            <td class="mono">GCC 11.2<span class="sub-meta">GLIBCXX_3.4.29</span></td>
+            <td class="mono">5.15<span class="sub-meta">HWE up to 6.8</span></td>
+            <td class="mono">22.0<span class="sub-meta">HWE up to 23.2</span></td>
+            <td class="mono">3.10</td>
+            <td><span class="tag active">Active LTS</span><span class="sub-meta">Std Apr 2027 · Pro 2032</span></td>
+          </tr>
+          <tr data-row data-distro="ubuntu" data-status="maint">
+            <td>
+              <span class="distro-name">Ubuntu 20.04 LTS "Focal"</span>
+              <span class="distro-sub">Also Linux Mint 20 base</span>
+            </td>
+            <td class="mono">2020</td>
+            <td class="glibc-ver">2.31</td>
+            <td class="mono">GCC 9.3<span class="sub-meta">GLIBCXX_3.4.28</span></td>
+            <td class="mono">5.4<span class="sub-meta">HWE up to 5.15</span></td>
+            <td class="mono">20.0<span class="sub-meta">HWE up to 21.2</span></td>
+            <td class="mono">3.8</td>
+            <td><span class="tag maint">ESM / Pro</span><span class="sub-meta">Std ended May 2025 · Pro 2030</span></td>
+          </tr>
+          <tr data-row data-distro="ubuntu" data-status="maint">
+            <td>
+              <span class="distro-name">Ubuntu 18.04 LTS "Bionic"</span>
+              <span class="distro-sub">Also Linux Mint 19 base</span>
+            </td>
+            <td class="mono">2018</td>
+            <td class="glibc-ver">2.27</td>
+            <td class="mono">GCC 7.3<span class="sub-meta">GLIBCXX_3.4.24</span></td>
+            <td class="mono">4.15<span class="sub-meta">HWE up to 5.4</span></td>
+            <td class="mono">18.0<span class="sub-meta">HWE up to 20.0</span></td>
+            <td class="mono">3.6</td>
+            <td><span class="tag maint">ESM / Pro</span><span class="sub-meta">Std ended May 2023 · Pro 2028</span></td>
+          </tr>
+          <tr data-row data-distro="ubuntu" data-status="eol">
+            <td>
+              <span class="distro-name">Ubuntu 16.04 LTS "Xenial"</span>
+              <span class="distro-sub">Legacy</span>
+            </td>
+            <td class="mono">2016</td>
+            <td class="glibc-ver">2.23</td>
+            <td class="mono">GCC 5.4<span class="sub-meta">GLIBCXX_3.4.21</span></td>
+            <td class="mono">4.4<span class="sub-meta">HWE up to 4.15</span></td>
+            <td class="mono">11.2<span class="sub-meta">HWE up to 18.0</span></td>
+            <td class="mono">3.5</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">ESM ended Apr 2026</span></td>
+          </tr>
+
+          <!-- RHEL / ROCKY / ALMALINUX / CENTOS -->
+          <tr data-row data-distro="rhel" data-status="active">
+            <td>
+              <span class="distro-name">RHEL 10</span>
+              <span class="distro-sub">Rocky 10 · AlmaLinux 10 · CentOS Stream 10</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="glibc-ver">2.39</td>
+            <td class="mono">GCC 14.2<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.12</td>
+            <td class="mono">24.2<span class="sub-meta">rebased 26.1 (10.3)</span></td>
+            <td class="mono">3.12</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Full 2030 · Maint 2035 (x86-64-v3)</span></td>
+          </tr>
+          <tr data-row data-distro="rhel" data-status="active">
+            <td>
+              <span class="distro-name">RHEL 9</span>
+              <span class="distro-sub">Rocky 9 · AlmaLinux 9 · CentOS Stream 9</span>
+            </td>
+            <td class="mono">2022</td>
+            <td class="glibc-ver">2.34</td>
+            <td class="mono">GCC 11.5<span class="sub-meta">GLIBCXX_3.4.29</span></td>
+            <td class="mono">5.14</td>
+            <td class="mono">21.3<span class="sub-meta">rebased 24.x/25.x</span></td>
+            <td class="mono">3.9<span class="sub-meta">3.11/3.12 opt</span></td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Full May 2027 · Maint 2032</span></td>
+          </tr>
+          <tr data-row data-distro="rhel" data-status="maint">
+            <td>
+              <span class="distro-name">RHEL 8</span>
+              <span class="distro-sub">Rocky 8 · AlmaLinux 8 · Oracle Linux 8</span>
+            </td>
+            <td class="mono">2019</td>
+            <td class="glibc-ver">2.28</td>
+            <td class="mono">GCC 8.5<span class="sub-meta">GLIBCXX_3.4.25</span></td>
+            <td class="mono">4.18</td>
+            <td class="mono">18.3<span class="sub-meta">rebased 23.1</span></td>
+            <td class="mono">3.6<span class="sub-meta">3.8–3.12 opt</span></td>
+            <td><span class="tag maint">Maintenance</span><span class="sub-meta">Maint until May 2029</span></td>
+          </tr>
+          <tr data-row data-distro="rhel" data-status="eol">
+            <td>
+              <span class="distro-name">RHEL 7 / CentOS 7</span>
+              <span class="distro-sub">Classic manylinux2014 baseline</span>
+            </td>
+            <td class="mono">2014</td>
+            <td class="glibc-ver">2.17</td>
+            <td class="mono">GCC 4.8.5<span class="sub-meta">GLIBCXX_3.4.19</span></td>
+            <td class="mono">3.10</td>
+            <td class="mono">9.2<span class="sub-meta">rebased 18.3</span></td>
+            <td class="mono">2.7<span class="sub-meta">3.6 via EPEL/SCL</span></td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Maint ended Jun 2024 (ELS 2028)</span></td>
+          </tr>
+
+          <!-- FEDORA -->
+          <tr data-row data-distro="fedora" data-status="active">
+            <td>
+              <span class="distro-name">Fedora 45</span>
+              <span class="distro-sub">Current Release</span>
+            </td>
+            <td class="mono">2026</td>
+            <td class="glibc-ver">2.44</td>
+            <td class="mono">GCC 16.2<span class="sub-meta">GLIBCXX_3.4.35</span></td>
+            <td class="mono">6.18+</td>
+            <td class="mono">26.3+<span class="sub-meta">rolling updates</span></td>
+            <td class="mono">3.15</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Supported until ~Nov 2027</span></td>
+          </tr>
+          <tr data-row data-distro="fedora" data-status="active">
+            <td>
+              <span class="distro-name">Fedora 44</span>
+              <span class="distro-sub">Previous Release</span>
+            </td>
+            <td class="mono">2026</td>
+            <td class="glibc-ver">2.43</td>
+            <td class="mono">GCC 16.1<span class="sub-meta">GLIBCXX_3.4.35</span></td>
+            <td class="mono">6.17+</td>
+            <td class="mono">26.0 → 26.3+<span class="sub-meta">rolling updates</span></td>
+            <td class="mono">3.14</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Supported until ~May 2027</span></td>
+          </tr>
+          <tr data-row data-distro="fedora" data-status="maint">
+            <td>
+              <span class="distro-name">Fedora 43</span>
+              <span class="distro-sub">Reaching EOL</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="glibc-ver">2.42</td>
+            <td class="mono">GCC 15.2<span class="sub-meta">GLIBCXX_3.4.34</span></td>
+            <td class="mono">6.17</td>
+            <td class="mono">25.2 → 26.x</td>
+            <td class="mono">3.14</td>
+            <td><span class="tag maint">EOL Soon</span><span class="sub-meta">Ends Dec 2026</span></td>
+          </tr>
+          <tr data-row data-distro="fedora" data-status="eol">
+            <td>
+              <span class="distro-name">Fedora 42</span>
+              <span class="distro-sub">Past Release</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="glibc-ver">2.41</td>
+            <td class="mono">GCC 15.0<span class="sub-meta">GLIBCXX_3.4.34</span></td>
+            <td class="mono">6.14</td>
+            <td class="mono">25.0</td>
+            <td class="mono">3.13</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Ended May 2026</span></td>
+          </tr>
+          <tr data-row data-distro="fedora" data-status="eol">
+            <td>
+              <span class="distro-name">Fedora 41</span>
+              <span class="distro-sub">Past Release</span>
+            </td>
+            <td class="mono">2024</td>
+            <td class="glibc-ver">2.40</td>
+            <td class="mono">GCC 14.2<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.11</td>
+            <td class="mono">24.2</td>
+            <td class="mono">3.13</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Ended Dec 2025</span></td>
+          </tr>
+          <tr data-row data-distro="fedora" data-status="eol">
+            <td>
+              <span class="distro-name">Fedora 40</span>
+              <span class="distro-sub">Past Release</span>
+            </td>
+            <td class="mono">2024</td>
+            <td class="glibc-ver">2.39</td>
+            <td class="mono">GCC 14.0<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.8</td>
+            <td class="mono">24.0</td>
+            <td class="mono">3.12</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Ended May 2025</span></td>
+          </tr>
+
+          <!-- OPENSUSE / SLES -->
+          <tr data-row data-distro="suse" data-status="active">
+            <td>
+              <span class="distro-name">openSUSE Leap 16.0</span>
+              <span class="distro-sub">SLES 16 base</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="glibc-ver">2.40</td>
+            <td class="mono">GCC 13 / 14<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.12</td>
+            <td class="mono">24.3<span class="sub-meta">backports 26.0</span></td>
+            <td class="mono">3.13</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Maintained until Oct 2027</span></td>
+          </tr>
+          <tr data-row data-distro="suse" data-status="eol">
+            <td>
+              <span class="distro-name">openSUSE Leap 15.6</span>
+              <span class="distro-sub">SLES 15 SP6 base</span>
+            </td>
+            <td class="mono">2024</td>
+            <td class="glibc-ver">2.38</td>
+            <td class="mono">GCC 7 / 13<span class="sub-meta">GLIBCXX_3.4.32</span></td>
+            <td class="mono">6.4</td>
+            <td class="mono">23.3</td>
+            <td class="mono">3.11<span class="sub-meta">3.6 system base</span></td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Leap ended Apr 2026 (SLES active)</span></td>
+          </tr>
+          <tr data-row data-distro="suse" data-status="eol">
+            <td>
+              <span class="distro-name">openSUSE Leap 15.5</span>
+              <span class="distro-sub">SLES 15 SP5 base</span>
+            </td>
+            <td class="mono">2023</td>
+            <td class="glibc-ver">2.31</td>
+            <td class="mono">GCC 7.5<span class="sub-meta">GLIBCXX_3.4.24</span></td>
+            <td class="mono">5.14</td>
+            <td class="mono">22.3</td>
+            <td class="mono">3.6<span class="sub-meta">3.11 opt</span></td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Ended Dec 2024</span></td>
+          </tr>
+
+          <!-- AMAZON LINUX -->
+          <tr data-row data-distro="amazon" data-status="active">
+            <td>
+              <span class="distro-name">Amazon Linux 2023</span>
+              <span class="distro-sub">AWS Fedora-derived LTS</span>
+            </td>
+            <td class="mono">2023</td>
+            <td class="glibc-ver">2.34</td>
+            <td class="mono">GCC 11.3<span class="sub-meta">GLIBCXX_3.4.29</span></td>
+            <td class="mono">6.1 / 6.12</td>
+            <td class="mono">N/A<span class="sub-meta">headless server</span></td>
+            <td class="mono">3.9<span class="sub-meta">3.11/3.12 opt</span></td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Supported until Jun 2029</span></td>
+          </tr>
+          <tr data-row data-distro="amazon" data-status="eol">
+            <td>
+              <span class="distro-name">Amazon Linux 2</span>
+              <span class="distro-sub">Legacy AWS Linux</span>
+            </td>
+            <td class="mono">2017</td>
+            <td class="glibc-ver">2.26</td>
+            <td class="mono">GCC 7.3<span class="sub-meta">GLIBCXX_3.4.24</span></td>
+            <td class="mono">4.14 / 5.10</td>
+            <td class="mono">N/A<span class="sub-meta">headless server</span></td>
+            <td class="mono">2.7 / 3.7</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Ended Jun 2026</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="empty-state" data-empty>No matching distributions in this section.</div>
+    </div>
+  </section>
+
+  <section id="rolling-musl">
+    <div class="section-head">
+      <h2>Rolling Releases &amp; Non-glibc (musl) Distros</h2>
+    </div>
+    <p class="callout warn">
+      <strong>musl is not glibc:</strong> Dynamically linked glibc binaries will not run natively on Alpine Linux (you'll see a misleading <code>No such file or directory</code> error because the dynamic loader <code>/lib64/ld-linux-x86-64.so.2</code> doesn't exist). Build static binaries or target <code>musl</code> directly for Alpine containers.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Distribution</th>
+            <th>Year</th>
+            <th>C Library</th>
+            <th>GCC &amp; Max GLIBCXX</th>
+            <th>Linux Kernel</th>
+            <th>Mesa</th>
+            <th>Python 3</th>
+            <th>Support Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-row data-distro="rolling" data-status="active">
+            <td>
+              <span class="distro-name">Arch Linux</span>
+              <span class="distro-sub">Also CachyOS · EndeavourOS · SteamOS base</span>
+            </td>
+            <td class="mono">Rolling</td>
+            <td class="glibc-ver">2.44<span class="sub-meta">tracks upstream</span></td>
+            <td class="mono">GCC 16.x<span class="sub-meta">GLIBCXX_3.4.35</span></td>
+            <td class="mono">7.x / 6.18 LTS</td>
+            <td class="mono">26.3<span class="sub-meta">tracks upstream</span></td>
+            <td class="mono">3.14</td>
+            <td><span class="tag rolling">Rolling</span><span class="sub-meta">Continuous updates</span></td>
+          </tr>
+          <tr data-row data-distro="rolling" data-status="active">
+            <td>
+              <span class="distro-name">openSUSE Tumbleweed</span>
+              <span class="distro-sub">Rolling openQA-tested</span>
+            </td>
+            <td class="mono">Rolling</td>
+            <td class="glibc-ver">2.44<span class="sub-meta">tracks upstream</span></td>
+            <td class="mono">GCC 16.x<span class="sub-meta">GLIBCXX_3.4.35</span></td>
+            <td class="mono">7.x</td>
+            <td class="mono">26.3<span class="sub-meta">tracks upstream</span></td>
+            <td class="mono">3.14</td>
+            <td><span class="tag rolling">Rolling</span><span class="sub-meta">Continuous updates</span></td>
+          </tr>
+          <tr data-row data-distro="rolling" data-status="active">
+            <td>
+              <span class="distro-name">Alpine Linux 3.24</span>
+              <span class="distro-sub">Current Stable Container Base</span>
+            </td>
+            <td class="mono">2026</td>
+            <td class="musl-ver">musl 1.2.6</td>
+            <td class="mono">GCC 15.2<span class="sub-meta">GLIBCXX_3.4.34</span></td>
+            <td class="mono">6.18 LTS</td>
+            <td class="mono">26.1</td>
+            <td class="mono">3.12</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Main until Jun 2028</span></td>
+          </tr>
+          <tr data-row data-distro="rolling" data-status="active">
+            <td>
+              <span class="distro-name">Alpine Linux 3.23</span>
+              <span class="distro-sub">Supported Branch</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="musl-ver">musl 1.2.5</td>
+            <td class="mono">GCC 15.2<span class="sub-meta">GLIBCXX_3.4.34</span></td>
+            <td class="mono">6.12 LTS</td>
+            <td class="mono">25.2</td>
+            <td class="mono">3.12</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Main until Nov 2027</span></td>
+          </tr>
+          <tr data-row data-distro="rolling" data-status="active">
+            <td>
+              <span class="distro-name">Alpine Linux 3.22</span>
+              <span class="distro-sub">Supported Branch</span>
+            </td>
+            <td class="mono">2025</td>
+            <td class="musl-ver">musl 1.2.5</td>
+            <td class="mono">GCC 14.2<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.12 LTS</td>
+            <td class="mono">25.0</td>
+            <td class="mono">3.12</td>
+            <td><span class="tag active">Active</span><span class="sub-meta">Main until May 2027</span></td>
+          </tr>
+          <tr data-row data-distro="rolling" data-status="eol">
+            <td>
+              <span class="distro-name">Alpine Linux 3.21</span>
+              <span class="distro-sub">Recently EOL</span>
+            </td>
+            <td class="mono">2024</td>
+            <td class="musl-ver">musl 1.2.5</td>
+            <td class="mono">GCC 14.2<span class="sub-meta">GLIBCXX_3.4.33</span></td>
+            <td class="mono">6.12 LTS</td>
+            <td class="mono">24.2</td>
+            <td class="mono">3.12</td>
+            <td><span class="tag eol">EOL</span><span class="sub-meta">Main ended Nov 2026</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="empty-state" data-empty>No matching distributions in this section.</div>
+    </div>
+  </section>
+
+  <section id="mesa-vulkan">
+    <div class="section-head">
+      <h2>Mesa &amp; Vulkan Version Support</h2>
+    </div>
+    <p class="callout">
+      <strong>How Mesa relates to Vulkan:</strong> Vulkan is the graphics API spec, while <strong>Mesa</strong> provides the open-source user-space Vulkan drivers (<code>RADV</code> for AMD, <code>ANV</code> for Intel, <code>NVK</code> for open-source NVIDIA, <code>Turnip</code> for Qualcomm Adreno, <code>PanVK</code> for ARM Mali, <code>V3DV</code> for Raspberry Pi 4/5, and <code>Lavapipe</code> for CPU fallback). Systems running the <strong>proprietary NVIDIA driver</strong> bypass Mesa completely.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Vulkan Version</th>
+            <th>First Mesa Release</th>
+            <th>Release Date</th>
+            <th>Drivers Supported &amp; Hardware Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="glibc-ver">Vulkan 1.4</td>
+            <td class="mono">Mesa 25.0</td>
+            <td class="mono">Feb 2025</td>
+            <td>AMD <code>RADV</code>, Intel <code>ANV</code>, NVIDIA <code>NVK</code>, Qualcomm <code>Turnip</code>, and <code>Lavapipe</code>. ARM Mali <code>PanVK</code> (V10+ GPUs) added Vulkan 1.4 support in Mesa 25.2; Raspberry Pi <code>V3DV</code> remains at Vulkan 1.3.</td>
+          </tr>
+          <tr>
+            <td class="glibc-ver">Vulkan 1.3</td>
+            <td class="mono">Mesa 22.0</td>
+            <td class="mono">Mar 2022</td>
+            <td>AMD <code>RADV</code> (GCN2+), Intel <code>ANV</code> (Gen8+); <code>Lavapipe</code> followed in 22.3, <code>Venus</code> in 23.1, and Raspberry Pi 4/5 <code>V3DV</code> in Mesa 24.3.</td>
+          </tr>
+          <tr>
+            <td class="glibc-ver">Vulkan 1.2</td>
+            <td class="mono">Mesa 20.0</td>
+            <td class="mono">Feb 2020</td>
+            <td>AMD <code>RADV</code> (GCN2+), Intel <code>ANV</code> (Gen8+); <code>Venus</code> &amp; <code>Lavapipe</code> followed in 21.3.</td>
+          </tr>
+          <tr>
+            <td class="glibc-ver">Vulkan 1.1</td>
+            <td class="mono">Mesa 18.1</td>
+            <td class="mono">May 2018</td>
+            <td>AMD <code>RADV</code> (GCN2+), Intel <code>ANV</code> (Gen8+); <code>Turnip</code> &amp; <code>Lavapipe</code> followed in 21.1.</td>
+          </tr>
+          <tr>
+            <td class="glibc-ver">Vulkan 1.0</td>
+            <td class="mono">Mesa 12.0</td>
+            <td class="mono">Jul 2016</td>
+            <td>Initial Intel <code>ANV</code> support; AMD <code>RADV</code> landed in 13.0, Raspberry Pi <code>V3DV</code> in 20.3, and ARM Mali <code>PanVK</code> in 22.0.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="build-floors">
+    <div class="section-head">
+      <h2>Practical glibc Build Floors (2026)</h2>
+    </div>
+    <div class="note-grid">
+      <div class="note-card">
+        <h3>Maximum Reach: glibc 2.28</h3>
+        <p><strong>Target container:</strong> <code>rockylinux:8</code> or <code>almalinux:8</code> (also matches <code>manylinux_2_28</code>).</p>
+        <p>Covers every actively supported RHEL/Rocky/Alma (8+), Debian (11+), Ubuntu (20.04+), and Amazon Linux 2023 host.</p>
+      </div>
+      <div class="note-card">
+        <h3>Modern Enterprise Floor: glibc 2.34 / 2.35</h3>
+        <p><strong>Target container:</strong> <code>rockylinux:9</code> (2.34) or <code>ubuntu:22.04</code> (2.35).</p>
+        <p>Great balance if you don't need RHEL 8: covers RHEL 9/10, AL2023, Ubuntu 22.04/24.04/26.04, and Debian 12/13.</p>
+      </div>
+      <div class="note-card">
+        <h3>Current-Gen Floor: glibc 2.39</h3>
+        <p><strong>Target container:</strong> <code>ubuntu:24.04</code> or <code>rockylinux:10</code>.</p>
+        <p>Ideal for modern C++20/23 projects (GCC 14 / <code>GLIBCXX_3.4.33</code>) targeting Ubuntu 24.04+, Debian 13+, and RHEL 10+.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="diagnostics">
+    <div class="section-head">
+      <h2>Quick Diagnostic Commands</h2>
+    </div>
+    <div class="note-grid">
+      <div class="note-card">
+        <h3>Check System glibc &amp; Kernel</h3>
+        <p>Inspect the installed C library, kernel, and OS release on any host or container:</p>
+        <pre class="cmd">ldd --version | head -n1
+uname -r
+cat /etc/os-release</pre>
+      </div>
+      <div class="note-card">
+        <h3>Check Max GLIBCXX on a Host</h3>
+        <p>See the highest C++ ABI symbol supported by the machine's <code>libstdc++.so.6</code>:</p>
+        <pre class="cmd">strings /usr/lib/*/libstdc++.so.6 \
+  | grep ^GLIBCXX_ | sort -V | tail -n5</pre>
+      </div>
+      <div class="note-card">
+        <h3>Inspect a Binary's Required Versions</h3>
+        <p>Find the exact minimum <code>GLIBC</code> and <code>GLIBCXX</code> symbols a compiled binary demands:</p>
+        <pre class="cmd">objdump -T ./my_binary \
+  | grep -oE 'GLIBC(XX)?_[0-9.]+' \
+  | sort -uV</pre>
+      </div>
+      <div class="note-card">
+        <h3>Check System Mesa &amp; Vulkan Version</h3>
+        <p>Verify the active Mesa driver and exposed Vulkan API version on any machine:</p>
+        <pre class="cmd">glxinfo -B | grep -E "Device|OpenGL version"
+vulkaninfo --summary | grep -E "deviceName|apiVersion"</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const distroPills = Array.from(document.querySelectorAll(".pill[data-distro]"));
+  const statusPills = Array.from(document.querySelectorAll(".pill[data-status]"));
+  const searchInput = document.getElementById("search");
+  const rows = Array.from(document.querySelectorAll("tr[data-row]"));
+  const tables = Array.from(document.querySelectorAll(".table-wrap"));
+  const countEl = document.getElementById("result-count");
+
+  let activeDistro = "all";
+  let activeStatus = "all";
+
+  function applyFilters() {
+    const q = searchInput.value.trim().toLowerCase();
+    let visibleTotal = 0;
+
+    rows.forEach((row) => {
+      const matchesDistro = activeDistro === "all" || row.dataset.distro === activeDistro;
+      const matchesStatus = activeStatus === "all" || row.dataset.status === activeStatus;
+      const matchesQuery = !q || row.textContent.toLowerCase().includes(q);
+      const show = matchesDistro && matchesStatus && matchesQuery;
+      row.classList.toggle("hidden-row", !show);
+      if (show) visibleTotal += 1;
+    });
+
+    tables.forEach((wrap) => {
+      const wrapRows = Array.from(wrap.querySelectorAll("tr[data-row]"));
+      const anyVisible = wrapRows.some((r) => !r.classList.contains("hidden-row"));
+      const empty = wrap.querySelector("[data-empty]");
+      if (empty) {
+        empty.style.display = anyVisible ? "none" : "block";
+      }
+    });
+
+    countEl.textContent = `Showing ${visibleTotal} of ${rows.length} releases`;
+  }
+
+  distroPills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      activeDistro = pill.dataset.distro;
+      distroPills.forEach((p) => p.classList.toggle("active", p === pill));
+      applyFilters();
+    });
+  });
+
+  statusPills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      activeStatus = pill.dataset.status;
+      statusPills.forEach((p) => p.classList.toggle("active", p === pill));
+      applyFilters();
+    });
+  });
+
+  searchInput.addEventListener("input", applyFilters);
+  applyFilters();
+})();
+</script>
+</body>
+</html>
