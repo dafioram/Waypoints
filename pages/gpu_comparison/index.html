@@ -38,9 +38,9 @@
     {"key": "maker", "label": "Chip maker", "type": "choice", "options": ["AMD", "NVIDIA", "Intel"], "quick": true, "group": "Background", "about": "Who makes the graphics chip. Filled in from the model names."},
     {"key": "g3d", "label": "G3D Mark", "type": "number", "best": "high", "headline": true, "quick": true, "show": true, "group": "Performance", "about": "PassMark’s GPU benchmark score. Higher is faster."},
     {"key": "slots", "label": "Slots", "type": "number", "filter": "choice", "best": "low", "grouping": false, "quick": true, "show": true, "group": "Fit and power", "about": "Case slots the card blocks. 0 means graphics built into the CPU."},
-    {"key": "extra", "label": "Extra power", "type": "choice", "options": ["No", "6 Pin", "6 + 8"], "quick": true, "show": true, "group": "Fit and power", "about": "Power connectors needed on top of the PCIe slot."},
+    {"key": "extra", "label": "Extra power", "type": "choice", "options": ["No", "6 Pin", "6 + 6", "6 + 8"], "quick": true, "show": true, "group": "Fit and power", "about": "Power connectors needed on top of the PCIe slot."},
     {"key": "half", "label": "Half height", "type": "choice", "options": ["Yes", "No", "N/A"], "quick": true, "show": true, "group": "Fit and power", "about": "Comes as a half-height (low-profile) card."},
-    {"key": "arch", "label": "Architecture", "type": "choice", "group": "Background"},
+    {"key": "arch", "label": "Architecture", "type": "choice", "show": true, "group": "Background", "about": "GPU architecture family and silicon codename (for example, Pascal (GP107) or RDNA 2 (Navi 22))."},
     {"key": "tdp", "label": "TDP", "type": "number", "unit": "W", "best": "low", "quick": true, "show": true, "group": "Fit and power", "about": "Rated power draw in watts."},
     {"key": "h264", "label": "H.264", "type": "choice", "options": ["No", "D", "E+D"], "meanings": {"D": "decode only", "E+D": "encode and decode"}, "about": "Hardware video support. D is decode only. E+D is encode and decode.", "group": "Video"},
     {"key": "h265", "label": "H.265", "type": "choice", "options": ["No", "D", "E+D"], "meanings": {"D": "decode only", "E+D": "encode and decode"}, "about": "Hardware video support. D is decode only. E+D is encode and decode.", "group": "Video"},
@@ -60,27 +60,28 @@
   "presets": [
     {"name": "Single slot, half height", "filters": {"slots": ["1"], "half": ["Yes"]}, "sort": [["g3d", "desc"]]},
     {"name": "No power connector", "filters": {"extra": ["No"]}, "sort": [["g3d", "desc"]]},
+    {"name": "Hardware H.265 encode", "filters": {"h265": ["E+D"]}, "sort": [["g3d", "desc"]]},
     {"name": "Most points per dollar", "filters": {}, "sort": [["ppd", "desc"]]}
   ],
   "gpus": [
-    {"name": "RX 6750 XT", "maker": "AMD", "g3d": 20678, "slots": 2, "extra": "6 + 8", "half": "No", "tdp": 250, "apis": "DX12U V1.4", "year": 2022, "pcie_gen": 4.0, "pcie_lanes": 16, "mem": 12, "output": "HDMI, x3 DP", "cost": 350},
-    {"name": "RTX A2000", "maker": "NVIDIA", "g3d": 13481, "slots": 2, "extra": "No", "tdp": 70, "apis": "DX12U V1.4", "year": 2021, "pcie_gen": 4.0, "pcie_lanes": 16, "mem": 6, "output": "4 mDP", "cuda": 8.6},
-    {"name": "Yeston 3050", "maker": "NVIDIA", "g3d": 10752, "slots": 1, "extra": "No", "half": "Yes", "apis": "DX12U V1.4", "cuda": 8.6, "cost": 220},
-    {"name": "GTX 1060", "maker": "NVIDIA", "g3d": 10064, "slots": 2, "extra": "6 Pin", "half": "No", "tdp": 120, "apis": "DX12.1 V1.4", "year": 2016, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 6, "output": "DVI, HDMI, DP", "cuda": 6.1, "cost": 120},
-    {"name": "GTX 1650", "maker": "NVIDIA", "g3d": 7880, "cuda": 7.4},
-    {"name": "Rx 6400", "maker": "AMD", "g3d": 7733, "half": "Yes", "cost": 215},
-    {"name": "GTX 1050 Ti", "maker": "NVIDIA", "g3d": 6348, "cuda": 6.1},
-    {"name": "GTX 770", "maker": "NVIDIA", "g3d": 5960, "mem": 2, "cuda": 3.0},
-    {"name": "ARC A310", "maker": "Intel", "g3d": 4900, "slots": 1, "extra": "No", "half": "Yes", "cost": 110},
-    {"name": "Quadro P1000", "maker": "NVIDIA", "g3d": 4498, "slots": 1, "extra": "No", "tdp": 47, "apis": "DX12 V1.4", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 4, "output": "4 mDP", "cuda": 6.1, "cost": 40},
-    {"name": "Radeon Pro WX 4100", "maker": "AMD", "g3d": 3683, "slots": 1, "extra": "No", "half": "Yes", "tdp": 50, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12 V1.3", "year": 2016, "pcie_gen": 3.0, "pcie_lanes": 8, "mem": 4, "output": "4 mDP", "cost": 60},
-    {"name": "Quadro P620", "maker": "NVIDIA", "g3d": 3693, "slots": 1, "extra": "No", "half": "Yes", "arch": "GP107 (Pascal)", "h264": "E+D", "h265": "E+D", "av1": "No", "mem": 2, "cuda": 6.1},
-    {"name": "RX 560", "maker": "AMD", "g3d": 3683, "slots": 2, "extra": "No", "tdp": 75, "apis": "DX12 V1.3", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 8, "mem": 4, "output": "DVI, HDMI, DP"},
-    {"name": "RX 550", "maker": "AMD", "g3d": 2678, "extra": "No"},
-    {"name": "GT 1030", "maker": "NVIDIA", "g3d": 2407, "slots": 1, "extra": "No", "half": "Yes", "tdp": 30, "h264": "D", "h265": "D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 4, "mem": 2, "cuda": 6.1},
-    {"name": "Quadro P400", "maker": "NVIDIA", "g3d": 1658, "slots": 1, "extra": "No", "half": "Yes", "tdp": 30, "apis": "DX12 V1.4", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 2, "output": "x3 mDP", "cuda": 6.1},
-    {"name": "550 Ti", "maker": "NVIDIA", "g3d": 1559, "slots": 2, "extra": "6 Pin", "half": "No", "tdp": 116, "apis": "DX11", "year": 2011, "pcie_gen": 2.0, "pcie_lanes": 16, "mem": 1, "output": "HDMI, DVI", "cuda": 2.1},
-    {"name": "UHD 630", "maker": "Intel", "g3d": 615, "slots": 0, "extra": "No", "half": "N/A", "tdp": 15, "apis": "DX12.1 V1.3", "year": 2017, "cuda": "N/A", "cost": 20}
+    {"name": "RX 6750 XT", "maker": "AMD", "g3d": 20678, "slots": 2, "extra": "6 + 8", "half": "No", "arch": "RDNA 2 (Navi 22)", "tdp": 250, "h264": "E+D", "h265": "E+D", "av1": "D", "apis": "DX12U V1.4", "year": 2022, "pcie_gen": 4.0, "pcie_lanes": 16, "mem": 12, "output": "3x DP, HDMI", "cuda": "N/A", "cost": 350},
+    {"name": "RTX A2000", "maker": "NVIDIA", "g3d": 13481, "slots": 2, "extra": "No", "half": "Yes", "arch": "Ampere (GA106)", "tdp": 70, "h264": "E+D", "h265": "E+D", "av1": "D", "apis": "DX12U V1.4", "year": 2021, "pcie_gen": 4.0, "pcie_lanes": 16, "mem": 6, "output": "4x mDP", "cuda": 8.6},
+    {"name": "RTX 3050 6GB (Yeston)", "maker": "NVIDIA", "g3d": 10752, "slots": 1, "extra": "No", "half": "Yes", "arch": "Ampere (GA107)", "tdp": 70, "h264": "E+D", "h265": "E+D", "av1": "D", "apis": "DX12U V1.4", "year": 2024, "pcie_gen": 4.0, "pcie_lanes": 8, "mem": 6, "output": "DP, HDMI", "cuda": 8.6, "cost": 220, "notes": "Single-slot low-profile Yeston model"},
+    {"name": "GTX 1060 6GB", "maker": "NVIDIA", "g3d": 10064, "slots": 2, "extra": "6 Pin", "half": "No", "arch": "Pascal (GP106)", "tdp": 120, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2016, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 6, "output": "DP, HDMI, DVI", "cuda": 6.1, "cost": 120},
+    {"name": "GTX 1650", "maker": "NVIDIA", "g3d": 7880, "slots": 2, "extra": "No", "half": "Yes", "arch": "Turing (TU117)", "tdp": 75, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2019, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 4, "output": "DP, HDMI, DVI", "cuda": 7.5, "notes": "Available in 2-slot low-profile; some OC models require a 6-pin connector"},
+    {"name": "RX 6400", "maker": "AMD", "g3d": 7733, "slots": 1, "extra": "No", "half": "Yes", "arch": "RDNA 2 (Navi 24)", "tdp": 53, "h264": "D", "h265": "D", "av1": "No", "apis": "DX12U V1.4", "year": 2022, "pcie_gen": 4.0, "pcie_lanes": 4, "mem": 4, "output": "DP, HDMI", "cuda": "N/A", "cost": 215, "notes": "No hardware video encoder or AV1 decode; PCIe x4 loses performance on Gen 3 slots"},
+    {"name": "GTX 1050 Ti", "maker": "NVIDIA", "g3d": 6348, "slots": 2, "extra": "No", "half": "Yes", "arch": "Pascal (GP107)", "tdp": 75, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2016, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 4, "output": "DP, HDMI, DVI", "cuda": 6.1},
+    {"name": "Arc A310", "maker": "Intel", "g3d": 4900, "slots": 1, "extra": "No", "half": "Yes", "arch": "Alchemist (DG2-128)", "tdp": 50, "h264": "E+D", "h265": "E+D", "av1": "E+D", "apis": "DX12U V1.4", "year": 2022, "pcie_gen": 4.0, "pcie_lanes": 8, "mem": 4, "output": "2x mDP, HDMI", "cuda": "N/A", "cost": 110, "notes": "Sparkle ECO LP is 50 W (reference spec up to 75 W); full hardware AV1 encode and decode"},
+    {"name": "GTX 760", "maker": "NVIDIA", "g3d": 4826, "slots": 2, "extra": "6 + 6", "half": "No", "arch": "Kepler (GK104)", "tdp": 170, "h264": "E+D", "h265": "No", "av1": "No", "apis": "DX12 V1.2", "year": 2013, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 2, "output": "DP, HDMI, 2x DVI", "cuda": 3.0, "notes": "Last NVIDIA driver branch: R470"},
+    {"name": "Quadro P1000", "maker": "NVIDIA", "g3d": 4498, "slots": 1, "extra": "No", "half": "Yes", "arch": "Pascal (GP107)", "tdp": 47, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 4, "output": "4x mDP", "cuda": 6.1, "cost": 40},
+    {"name": "Quadro P620", "maker": "NVIDIA", "g3d": 3693, "slots": 1, "extra": "No", "half": "Yes", "arch": "Pascal (GP107)", "tdp": 40, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2018, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 2, "output": "4x mDP", "cuda": 6.1},
+    {"name": "Radeon Pro WX 4100", "maker": "AMD", "g3d": 3683, "slots": 1, "extra": "No", "half": "Yes", "arch": "Polaris (Baffin)", "tdp": 50, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12 V1.3", "year": 2016, "pcie_gen": 3.0, "pcie_lanes": 8, "mem": 4, "output": "4x mDP", "cuda": "N/A", "cost": 60},
+    {"name": "RX 560", "maker": "AMD", "g3d": 3683, "slots": 2, "extra": "No", "half": "No", "arch": "Polaris (Baffin)", "tdp": 75, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12 V1.3", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 8, "mem": 4, "output": "DP, HDMI, DVI", "cuda": "N/A"},
+    {"name": "RX 550", "maker": "AMD", "g3d": 2678, "slots": 1, "extra": "No", "half": "Yes", "arch": "Polaris (Lexa)", "tdp": 50, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12 V1.3", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 8, "mem": 4, "output": "DP, HDMI, DVI", "cuda": "N/A", "notes": "2 GB and 4 GB models exist; available in 1-slot low-profile"},
+    {"name": "GT 1030", "maker": "NVIDIA", "g3d": 2407, "slots": 1, "extra": "No", "half": "Yes", "arch": "Pascal (GP108)", "tdp": 30, "h264": "D", "h265": "D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 4, "mem": 2, "output": "HDMI, DVI", "cuda": 6.1, "notes": "No NVENC hardware encoder; avoid the much slower DDR4 variant"},
+    {"name": "Quadro P400", "maker": "NVIDIA", "g3d": 1658, "slots": 1, "extra": "No", "half": "Yes", "arch": "Pascal (GP107)", "tdp": 30, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12.1 V1.4", "year": 2017, "pcie_gen": 3.0, "pcie_lanes": 16, "mem": 2, "output": "3x mDP", "cuda": 6.1},
+    {"name": "GTX 550 Ti", "maker": "NVIDIA", "g3d": 1559, "slots": 2, "extra": "6 Pin", "half": "No", "arch": "Fermi (GF116)", "tdp": 116, "h264": "D", "h265": "No", "av1": "No", "apis": "DX11", "year": 2011, "pcie_gen": 2.0, "pcie_lanes": 16, "mem": 1, "output": "HDMI, DVI", "cuda": 2.1, "notes": "No Vulkan or NVENC; last NVIDIA driver branch: R390"},
+    {"name": "UHD 630", "maker": "Intel", "g3d": 615, "slots": 0, "extra": "No", "half": "N/A", "arch": "Gen9.5 (Coffee Lake)", "tdp": 15, "h264": "E+D", "h265": "E+D", "av1": "No", "apis": "DX12.1 V1.3", "year": 2017, "pcie_gen": "N/A", "pcie_lanes": "N/A", "mem": "N/A", "cuda": "N/A", "cost": "N/A", "notes": "Integrated GPU; uses shared system RAM and motherboard video outputs"}
   ]
 }
 </script>
@@ -240,7 +241,7 @@ th.n .sorth{flex-direction:row-reverse}
 /* cards */
 .cards{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(244px,1fr))}
 .cards>li{display:flex}
-.card{flex:1;align-content:start;position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-content:start;background:var(--gp-sheet);border:1px solid var(--gp-rule);border-radius:6px;padding:14px}
+.card{flex:1;position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-content:start;background:var(--gp-sheet);border:1px solid var(--gp-rule);border-radius:6px;padding:14px}
 .card:hover{background:var(--gp-wash2)}
 .card:has(.open:focus-visible){outline:3px solid var(--gp-focus);outline-offset:2px}
 .card .open:focus-visible{outline:none}
@@ -632,7 +633,12 @@ th.n .sorth{flex-direction:row-reverse}
   function hay(r) {
     if (r.hay) return r.hay;
     var parts = [r.name];
-    COLS.forEach(function (c) { if (c.type === 'text' && c.key !== 'name') { var v = r.v[c.key]; if (v.t === 'str') parts.push(v.s); } });
+    COLS.forEach(function (c) {
+      if ((c.type === 'text' || c.type === 'choice') && c.key !== 'name') {
+        var v = r.v[c.key];
+        if (v.t === 'str') parts.push(v.s);
+      }
+    });
     return (r.hay = parts.join(' ').toLowerCase());
   }
   function passes(r, blanks) {
@@ -723,7 +729,7 @@ th.n .sorth{flex-direction:row-reverse}
     }
     var sInp = h('input', { type: 'search', id: 'q', autocomplete: 'off' });
     sInp.addEventListener('input', function () { state.q = sInp.value; changed(); });
-    chunks.push(h('div', null, [h('label', { for: 'q', class: 'sr', text: 'Search names and notes' }), h('p', { style: 'margin:0 0 6px;font-weight:700', text: 'Search' }), sInp]));
+    chunks.push(h('div', null, [h('label', { for: 'q', class: 'sr', text: 'Search names, architectures, and notes' }), h('p', { style: 'margin:0 0 6px;font-weight:700', text: 'Search' }), sInp]));
     syncers.push(function () { sInp.value = state.q; });
 
     var quick = COLS.filter(function (c) { return c.quick && c.filter !== 'none'; });
@@ -971,11 +977,11 @@ th.n .sorth{flex-direction:row-reverse}
     return h('div', { class: 'tbl-w', role: 'region', 'aria-label': 'GPU table, scrolls sideways', tabindex: '0' }, [table]);
   }
   function renderCards(rows) {
-    var skip = { name: 1, maker: 1, year: 1 };
+    var skip = { name: 1, maker: 1, arch: 1, year: 1 };
     var vis = visCols().filter(function (c) { return !skip[c.key] && c !== HEAD; });
     var ul = h('ul', { class: 'cards' });
     rows.forEach(function (r) {
-      var sub = ['maker', 'year'].map(function (k) { return BY[k] && r.v[k].t !== 'none' ? fmtVal(BY[k], r.v[k]) : null; }).filter(Boolean).join(', ');
+      var sub = ['maker', 'arch', 'year'].map(function (k) { return BY[k] && r.v[k].t !== 'none' ? fmtVal(BY[k], r.v[k]) : null; }).filter(Boolean).join(', ');
       var main = h('div', null, [h('h3', null, [openBtn(r, [r.name])])]);
       if (sub) main.appendChild(h('p', { class: 'sub', text: sub }));
       if (HEAD && r.v[HEAD.key].t === 'num') {
@@ -1040,7 +1046,7 @@ th.n .sorth{flex-direction:row-reverse}
     };
     var nav = h('div', { class: 'dnav' }, [back, h('div', { class: 'pn' }, [go(prev, 'Previous'), h('span', { class: 'pos', text: (pos + 1) + ' of ' + seq.length }), go(next, 'Next')])]);
 
-    var sub = ['maker', 'year'].map(function (k) { return BY[k] && r.v[k].t !== 'none' ? fmtVal(BY[k], r.v[k]) : null; }).filter(Boolean).join(', ');
+    var sub = ['maker', 'arch', 'year'].map(function (k) { return BY[k] && r.v[k].t !== 'none' ? fmtVal(BY[k], r.v[k]) : null; }).filter(Boolean).join(', ');
     var head = h('div', null, [h('h2', { id: 'dh', tabindex: '-1', text: r.name })]);
     if (sub) head.appendChild(h('p', { class: 'sub', text: sub }));
     if (HEAD && r.v[HEAD.key].t === 'num') {
@@ -1055,7 +1061,7 @@ th.n .sorth{flex-direction:row-reverse}
       if (c.key === 'name') return;
       var v = r.v[c.key];
       if (v.t === 'none') { if (!c.derive) missing.push(c.label); return; }
-      if (c === HEAD || c.key === 'maker' || c.key === 'year') return;
+      if (c === HEAD || c.key === 'maker' || c.key === 'arch' || c.key === 'year') return;
       var g = c.group || 'Other'; if (!(g in gi)) { gi[g] = groups.length; groups.push({ g: g, rows: [] }); }
       var dd = h('dd', { text: fmtVal(c, v) });
       if (c.meanings && v.t === 'str' && c.meanings[v.s]) dd.appendChild(h('small', { text: cap(c.meanings[v.s]) }));
