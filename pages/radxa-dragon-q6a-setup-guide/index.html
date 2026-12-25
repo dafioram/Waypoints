@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Radxa Dragon Q6A setup guide — Waypoints</title>
+<meta name="description" content="Set up a Radxa Dragon Q6A: labeled board photos, first boot from microSD, BIOS backup and update to 260916, and flashing Armbian or Radxa OS to NVMe, eMMC or UFS." />
+<link rel="stylesheet" href="../../assets/page.css" />
+<link rel="preload" href="media/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="media/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+<script type="application/json" id="page-meta">
+{
+  "title": "Radxa Dragon Q6A setup guide",
+  "description": "Set up a Radxa Dragon Q6A: labeled board photos, first boot from microSD, BIOS backup and update to 260916, and flashing Armbian or Radxa OS to NVMe, eMMC or UFS.",
+  "tags": [
+    "hardware",
+    "linux",
+    "command-line",
+    "guide"
+  ],
+  "date": "2026-12-24"
+}
+</script>
+<script>document.documentElement.classList.add('js');</script>
+<style>
+@font-face{font-family:"Barlow";font-style:normal;font-weight:400;font-display:swap;src:url(media/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:700;font-display:swap;src:url(media/barlow-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Semi Condensed";font-style:normal;font-weight:700;font-display:swap;src:url(media/barlow-semi-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Spline Sans Mono";font-style:normal;font-weight:400;font-display:swap;src:url(media/spline-sans-mono-latin-400-normal.woff2) format("woff2")}
+
+/* Colours come from the board: gold pads for markers, solder-mask green for "good". Red is only for commands that overwrite something. */
+:root{
+  --rq-bg:#EFF1F3; --rq-sheet:#FFFFFF; --rq-wash:#DFE3E7;
+  --rq-ink:#15181C; --rq-ink2:#474E57; --rq-rule:#C8CED4; --rq-edge:#6B747E;
+  --rq-gold:#FFC533; --rq-gold-ink:#1B1500; --rq-link:#744B00; --rq-focus:#15181C;
+  --rq-ok:#1B6642; --rq-ok-wash:#D5EADD;
+  --rq-bad:#A61D1D; --rq-bad-wash:#F8E0DC;
+  --rq-term:#15181C; --rq-bar:#262B32; --rq-tink:#EEF1F4; --rq-tdim:#B0B8C2; --rq-tbad:#FFA198;
+  --rq-sans:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --rq-head:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --rq-mono:"Spline Sans Mono",ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --rq-bg:#101316; --rq-sheet:#1A1E23; --rq-wash:#2A3037;
+    --rq-ink:#ECEFF2; --rq-ink2:#B1B9C2; --rq-rule:#353C45; --rq-edge:#808A95;
+    --rq-link:#FFCD5C; --rq-focus:#FFC533;
+    --rq-ok:#7FD6A6; --rq-ok-wash:#163527;
+    --rq-bad:#FFA198; --rq-bad-wash:#3E1B19;
+    --rq-term:#07090B; --rq-bar:#1F242A;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--rq-bg);color:var(--rq-ink);font:400 1.0625rem/1.6 var(--rq-sans)}
+:focus-visible{outline:3px solid var(--rq-focus);outline-offset:2px}
+button,input,summary{font:inherit;color:inherit}
+a{color:var(--rq-link);text-underline-offset:.18em}
+a:hover{text-decoration-thickness:2px}
+code,pre,kbd{font-family:var(--rq-mono);font-variant-ligatures:none}
+code{font-size:.875em;background:var(--rq-wash);padding:.08em .32em;border-radius:3px;overflow-wrap:anywhere}
+a code{color:inherit}
+kbd{font-size:.85em;border:1px solid var(--rq-edge);border-bottom-width:2px;border-radius:4px;padding:.05em .4em;background:var(--rq-sheet)}
+h1,h2,h3,h4{font-family:var(--rq-head);font-weight:700;color:var(--rq-ink);text-wrap:balance}
+h1{margin:0 0 .8rem;font-size:clamp(2.5rem,8vw,4.25rem);line-height:1;letter-spacing:-.012em}
+h2{margin:0 0 .9rem;font-size:clamp(1.8rem,4.4vw,2.35rem);line-height:1.1;scroll-margin-top:1.5rem}
+h3{margin:2.2rem 0 .6rem;font-size:1.4rem;line-height:1.2;scroll-margin-top:1.5rem}
+h4{margin:1.8rem 0 .5rem;font-size:1.175rem;line-height:1.3;scroll-margin-top:1.5rem}
+h2 code,h3 code{font-size:.82em;letter-spacing:0}
+p{margin:0 0 1rem;max-width:43rem}
+ul,ol{margin:0 0 1.1rem;padding-left:1.35rem;max-width:43rem}
+li{margin:0 0 .45rem}
+li>ul{margin:.4rem 0 .2rem}
+.cite{font-size:.75em;line-height:0;vertical-align:.35em;white-space:nowrap}
+.cite a{text-decoration:none;padding:0 .12em}
+.cite a:hover{text-decoration:underline}
+.unv{color:var(--rq-ink2);border-bottom:1px dashed var(--rq-edge)}
+.tag{display:inline-block;font:400 .875rem/1.3 var(--rq-sans);border:1px solid var(--rq-edge);border-radius:3px;padding:.08rem .45rem;margin-left:.3rem;vertical-align:.12em;white-space:nowrap;color:var(--rq-ink2)}
+.tag.ok{background:var(--rq-ok-wash);border-color:var(--rq-ok);color:var(--rq-ok);font-weight:700}
+.tag.alt{border-color:var(--rq-ink);color:var(--rq-ink);font-weight:700}
+
+.hero,.board{max-width:78rem;margin:0 auto;padding:0 1rem}
+.hero{padding-top:1.8rem;padding-bottom:1.6rem}
+.lede{margin:0;font-size:1.1875rem;line-height:1.5;color:var(--rq-ink2);max-width:42rem}
+
+/* ---------- board map ---------- */
+.board>h2{margin-bottom:.4rem}
+.board>p{max-width:46rem}
+.pick{border:0;margin:0 0 .8rem;padding:0;min-width:0}
+.pick legend{padding:0;margin:0 0 .35rem;font-weight:700}
+.pick div{display:flex;flex-wrap:wrap;gap:.45rem}
+.pick label{position:relative;display:block}
+.pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pick span{display:flex;align-items:center;min-height:2.75rem;padding:.3rem .9rem;border:1px solid var(--rq-edge);border-radius:4px;background:var(--rq-sheet);line-height:1.25}
+.pick input:hover+span{border-color:var(--rq-ink)}
+.pick input:checked+span{background:var(--rq-gold);color:var(--rq-gold-ink);border-color:var(--rq-gold-ink);font-weight:700}
+.pick input:focus-visible+span{outline:3px solid var(--rq-focus);outline-offset:2px}
+html:not(.js) .pick,html:not(.js) .say{display:none}
+.say{margin:0 0 1rem;min-height:3.2em;max-width:46rem}
+.maps{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.maps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.maps figure{margin:0;min-width:0}
+.maps figcaption{font:700 1.2rem/1.2 var(--rq-head);margin:0 0 .45rem}
+.map{position:relative;aspect-ratio:2520/1780;background:#fff;border:1px solid var(--rq-rule);border-radius:6px;overflow:hidden}
+.map img,.map svg{position:absolute;display:block}
+.map img{left:2.381%;top:10.674%;width:95.238%;height:auto}
+.map svg{inset:0;width:100%;height:100%;pointer-events:none}
+.map line{vector-effect:non-scaling-stroke;stroke-linecap:round}
+.map .l0{stroke:#1B1500;stroke-width:4.5px}
+.map .l1{stroke:#FFC533;stroke-width:2px}
+.map circle{fill:#FFC533;stroke:#1B1500;stroke-width:1.2px;vector-effect:non-scaling-stroke}
+.pin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(22px,6.9vw,26px);height:clamp(22px,6.9vw,26px);border-radius:50%;background:#FFC533;color:#1B1500;border:1.5px solid #1B1500;font:700 .875rem/1 var(--rq-head);text-decoration:none}
+.pin.echo{background:#fff}
+.pin:hover{text-decoration:none;transform:translate(-50%,-50%) scale(1.15)}
+.pin:focus-visible{outline:3px solid #1B1500;outline-offset:1px}
+@media (min-width:900px){.pin{width:27px;height:27px;font-size:.9375rem}}
+@media (min-width:1180px){.pin{width:31px;height:31px;font-size:1.0625rem}}
+.map .off{opacity:.16}
+.pin.on{background:#15181C;color:#FFC533;border-color:#FFC533;box-shadow:0 0 0 2px #15181C;z-index:2}
+.credit{margin:.6rem 0 1.4rem;font-size:.9375rem;color:var(--rq-ink2);max-width:none}
+.ports{display:grid;gap:0 2.2rem;grid-template-columns:minmax(0,1fr)}
+@media (min-width:700px){.ports{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.ports{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ports h3{grid-column:1/-1;margin:1.1rem 0 .3rem}
+.port{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.1rem .7rem;padding:.55rem 0;border-top:1px solid var(--rq-rule);scroll-margin-top:1rem}
+.port .no{display:grid;place-items:center;width:1.85rem;height:1.85rem;border-radius:50%;background:var(--rq-gold);color:var(--rq-gold-ink);font:700 1rem/1 var(--rq-head)}
+.port p{margin:0;line-height:1.45}
+.port .d{color:var(--rq-ink2);font-size:1rem}
+.port.off{display:none}
+.port.on .no,.port:target .no{outline:3px solid var(--rq-ink);outline-offset:1px}
+
+/* ---------- layout ---------- */
+.shell{max-width:78rem;margin:0 auto;padding:2.2rem 1rem 3rem;display:grid;gap:2rem 3.5rem;grid-template-columns:minmax(0,1fr)}
+.toc{background:var(--rq-sheet);border:1px solid var(--rq-rule);border-radius:6px;padding:.2rem 1rem}
+.toc summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-items:center;gap:.5rem}
+.toc summary::before{content:"+";font:700 1.2rem/1 var(--rq-mono);width:1ch}
+.toc details[open] summary::before{content:"\2212"}
+.toc ul{list-style:none;margin:0 0 .7rem;padding:0}
+.toc li{margin:0}
+.toc a{display:block;padding:.4rem 0;color:var(--rq-ink);text-decoration:none;line-height:1.3}
+.toc a:hover{text-decoration:underline}
+.toc a[aria-current]{font-weight:700}
+@media (min-width:1000px){
+  .shell{grid-template-columns:14.5rem minmax(0,1fr)}
+  .toc{position:sticky;top:1.2rem;align-self:start;background:none;border:0;padding:0}
+  .toc a{border-left:3px solid var(--rq-rule);padding:.36rem 0 .36rem .8rem}
+  .toc a[aria-current]{border-left-color:var(--rq-gold)}
+}
+main{min-width:0}
+main>section+section{margin-top:3.6rem}
+.facts{list-style:none;padding:0}
+.facts li{padding:.65rem 0;margin:0;border-top:1px solid var(--rq-rule)}
+
+/* tables become labelled rows on phones */
+.tw{margin:0 0 1.2rem;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:1rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .8rem .6rem 0;border-bottom:1px solid var(--rq-rule)}
+thead th{border-bottom:2px solid var(--rq-ink);font-size:.9375rem}
+@media (max-width:699px){
+  .tw table,.tw tbody,.tw tr,.tw th,.tw td{display:block}
+  .tw thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .tw tr{border-top:2px solid var(--rq-ink);padding:.5rem 0 .7rem}
+  .tw tbody th{border:0;padding:0 0 .2rem;font-size:1.0625rem}
+  .tw td{border:0;padding:.18rem 0}
+  .tw td::before{content:attr(data-l) " ";color:var(--rq-ink2)}
+}
+
+/* notes */
+.note{margin:1.2rem 0;padding:.85rem 1rem;background:var(--rq-sheet);border:1px solid var(--rq-edge);border-radius:6px;max-width:46rem}
+.note>:last-child{margin-bottom:0}
+.note.bad{background:var(--rq-bad-wash);border-color:var(--rq-bad)}
+.note.bad code{background:var(--rq-sheet)}
+.note.bad pre code{background:none}
+
+/* BIOS versions */
+.vers{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);margin:0 0 1.4rem}
+@media (min-width:1180px){.vers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ver{background:var(--rq-sheet);border:1px solid var(--rq-rule);border-radius:6px;padding:.9rem 1rem 1rem;min-width:0}
+.ver.now{border:2px solid var(--rq-ok)}
+.ver h3{margin:0;font-size:1.35rem}
+.ver h3 code{background:none;padding:0;font-size:1em}
+.when{margin:.1rem 0 .7rem;color:var(--rq-ink2);font-size:1rem}
+.ver dl{margin:0;display:grid;grid-template-columns:5.4rem minmax(0,1fr);gap:.35rem .7rem;font-size:1rem;line-height:1.45}
+.ver dt{color:var(--rq-ink2)}
+.ver dd{margin:0;min-width:0}
+
+/* commands */
+.cmd{margin:.7rem 0 1.1rem;background:var(--rq-term);color:var(--rq-tink);border-radius:6px;overflow:hidden;max-width:52rem;border:1px solid var(--rq-term)}
+@media (prefers-color-scheme:dark){.cmd{border-color:var(--rq-rule)}}
+.cmd-h{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .8rem;min-height:2.75rem;padding:.3rem .4rem .3rem .9rem;background:var(--rq-bar);font-size:.9375rem;line-height:1.3}
+.cmd-h .t{color:var(--rq-tdim)}
+.cmd-h .r{color:var(--rq-tbad);font-weight:700}
+.copy{margin-left:auto;min-width:4.6rem;min-height:2.25rem;padding:.2rem .7rem;background:none;color:var(--rq-tink);border:1px solid var(--rq-tdim);border-radius:4px;cursor:pointer}
+.copy:hover{background:var(--rq-tink);color:#15181C}
+.copy:focus-visible{outline-color:#FFC533}
+.cmd pre{margin:0;padding:.85rem .9rem;overflow-x:auto;font-size:.875rem;line-height:1.6;tab-size:2}
+.cmd pre:focus-visible{outline-color:#FFC533;outline-offset:-3px}
+.cmd code{background:none;padding:0;font-size:1em;overflow-wrap:normal;color:inherit}
+.cmd.risk{border-color:var(--rq-tbad)}
+.steps{list-style:none;padding:0;max-width:52rem;counter-reset:s}
+.steps>li{counter-increment:s;position:relative;padding-left:2.5rem;margin:0 0 1.1rem}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:1.75rem;height:1.75rem;border:2px solid var(--rq-ink);border-radius:50%;display:grid;place-items:center;font:700 1rem/1 var(--rq-head)}
+.steps>li>p{margin-bottom:.4rem}
+@media (max-width:520px){.steps>li>.cmd{margin-left:-2.5rem}}
+.more{margin:1.1rem 0;border-top:1px solid var(--rq-rule);border-bottom:1px solid var(--rq-rule);max-width:52rem}
+.more summary{cursor:pointer;font-weight:700;padding:.65rem 0}
+
+/* checklist */
+.check h3{margin-top:1.4rem}
+.check ul{list-style:none;padding:0}
+.check li{margin:0;border-top:1px solid var(--rq-rule);display:grid;grid-template-columns:1.5rem minmax(0,1fr);gap:.8rem;padding:.65rem 0}
+html:not(.js) .check li{display:list-item}
+.check input{width:1.4rem;height:1.4rem;margin:.1rem 0 0;accent-color:var(--rq-ok);cursor:pointer}
+.check li.done>div{color:var(--rq-ink2)}
+.check-foot{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.4rem 0 0}
+.btn{min-height:2.75rem;padding:.3rem .9rem;background:var(--rq-sheet);border:1px solid var(--rq-edge);border-radius:4px;cursor:pointer}
+.btn:hover{border-color:var(--rq-ink)}
+
+.src{padding-left:1.8rem;font-size:1rem}
+.src li{scroll-margin-top:1.5rem;overflow-wrap:anywhere}
+.src li:target{background:var(--rq-wash)}
+@media print{
+  .kb-topbar,.toc,.pick,.say,.copy,.check-foot{display:none!important}
+  body{background:#fff;color:#000;font-size:10.5pt}.shell{display:block}
+  .cmd{background:#fff;color:#000;border:1px solid #777}.cmd-h{background:#eee}.cmd-h .t,.cmd-h .r{color:#000}.cmd pre{white-space:pre-wrap}
+  .cmd,.ver,.note,.map{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<a class="kb-topbar" href="../../index.html">← Waypoints</a>
+
+<header class="hero">
+<h1>Radxa Dragon Q6A setup guide</h1>
+<p class="lede">Find the ports, boot Armbian from microSD, back up and update the BIOS, then move to NVMe, eMMC or UFS. Written for first-time setup with BIOS <code>260916</code> and Armbian Ubuntu 26.04 on <code>vendor 7.0.11</code>, with notes for <code>edge 7.3.1</code> and Radxa OS. Checked against the sources on 24 December 2026, not on a physical board.</p>
+</header>
+
+<section class="board" id="board" aria-labelledby="board-h">
+<h2 id="board-h">Find every port</h2>
+<p>The numbers match Radxa's own port list<sup class="cite"><a href="#source-19" aria-label="Source 19">[19]</a></sup>. White markers on the underside photo are top-side ports seen from below.</p>
+<fieldset class="pick"><legend>Highlight ports for</legend><div>
+<label><input type="radio" name="show" value="all" checked /><span>Everything</span></label>
+<label><input type="radio" name="show" value="boot" /><span>First boot</span></label>
+<label><input type="radio" name="show" value="edl" /><span>EDL flashing</span></label>
+<label><input type="radio" name="show" value="storage" /><span>Storage</span></label>
+</div></fieldset>
+<p class="say" id="say" role="status"></p>
+<div class="maps">
+<figure>
+<figcaption>Top</figcaption>
+<div class="map">
+<img src="media/dragon-top.webp" width="2400" height="1400" alt="Top of a Radxa Dragon Q6A V1.2. GPIO header along the top edge, Ethernet and two USB stacks on the right, and USB-C, HDMI and headphone jack along the bottom." />
+<svg viewBox="0 0 2520 1780" aria-hidden="true" focusable="false">
+<g data-n="2"><line class="l0" x1="1020" y1="95" x2="1020" y2="260"/><line class="l1" x1="1020" y1="95" x2="1020" y2="260"/><circle cx="1020" cy="260" r="15"/></g>
+<g data-n="5"><line class="l0" x1="100" y1="840" x2="325" y2="768"/><line class="l1" x1="100" y1="840" x2="325" y2="768"/><circle cx="325" cy="768" r="15"/><line class="l0" x1="100" y1="840" x2="325" y2="917"/><line class="l1" x1="100" y1="840" x2="325" y2="917"/><circle cx="325" cy="917" r="15"/></g>
+<g data-n="6"><line class="l0" x1="100" y1="1048" x2="272" y2="1048"/><line class="l1" x1="100" y1="1048" x2="272" y2="1048"/><circle cx="272" cy="1048" r="15"/></g>
+<g data-n="7"><line class="l0" x1="100" y1="1260" x2="318" y2="1126"/><line class="l1" x1="100" y1="1260" x2="318" y2="1126"/><circle cx="318" cy="1126" r="15"/></g>
+<g data-n="8"><line class="l0" x1="100" y1="1470" x2="318" y2="1162"/><line class="l1" x1="100" y1="1470" x2="318" y2="1162"/><circle cx="318" cy="1162" r="15"/></g>
+<g data-n="9"><line class="l0" x1="525" y1="1680" x2="525" y2="1490"/><line class="l1" x1="525" y1="1680" x2="525" y2="1490"/><circle cx="525" cy="1490" r="15"/></g>
+<g data-n="10"><line class="l0" x1="750" y1="1680" x2="715" y2="1440"/><line class="l1" x1="750" y1="1680" x2="715" y2="1440"/><circle cx="715" cy="1440" r="15"/></g>
+<g data-n="14"><line class="l0" x1="1700" y1="95" x2="1650" y2="415"/><line class="l1" x1="1700" y1="95" x2="1650" y2="415"/><circle cx="1650" cy="415" r="15"/></g>
+<g data-n="16"><line class="l0" x1="1650" y1="1040" x2="1500" y2="660"/><line class="l1" x1="1650" y1="1040" x2="1500" y2="660"/><circle cx="1500" cy="660" r="15"/></g>
+<g data-n="20"><line class="l0" x1="1765" y1="1680" x2="1765" y2="1475"/><line class="l1" x1="1765" y1="1680" x2="1765" y2="1475"/><circle cx="1765" cy="1475" r="15"/></g>
+<g data-n="21"><line class="l0" x1="1470" y1="1680" x2="1470" y2="1530"/><line class="l1" x1="1470" y1="1680" x2="1470" y2="1530"/><circle cx="1470" cy="1530" r="15"/></g>
+<g data-n="22"><line class="l0" x1="975" y1="1680" x2="975" y2="1535"/><line class="l1" x1="975" y1="1680" x2="975" y2="1535"/><circle cx="975" cy="1535" r="15"/></g>
+</svg>
+<a class="pin" data-n="1" href="#port-1" style="left:50.60%;top:39.04%" aria-label="1: Qualcomm QCS6490" title="1: Qualcomm QCS6490">1</a>
+<a class="pin" data-n="2" href="#port-2" style="left:40.48%;top:5.34%" aria-label="2: 40-pin GPIO header" title="2: 40-pin GPIO header">2</a>
+<a class="pin" data-n="3" href="#port-3" style="left:21.43%;top:29.78%" aria-label="3: M.2 M-Key slot" title="3: M.2 M-Key slot">3</a>
+<a class="pin" data-n="4" href="#port-4" style="left:24.40%;top:48.88%" aria-label="4: Wi-Fi 6 / Bluetooth 5.4 module" title="4: Wi-Fi 6 / Bluetooth 5.4 module">4</a>
+<a class="pin" data-n="5" href="#port-5" style="left:3.97%;top:47.19%" aria-label="5: Antenna connectors" title="5: Antenna connectors">5</a>
+<a class="pin" data-n="6" href="#port-6" style="left:3.97%;top:58.88%" aria-label="6: Power button" title="6: Power button">6</a>
+<a class="pin" data-n="7" href="#port-7" style="left:3.97%;top:70.79%" aria-label="7: User LED" title="7: User LED">7</a>
+<a class="pin" data-n="8" href="#port-8" style="left:3.97%;top:82.58%" aria-label="8: Power LED" title="8: Power LED">8</a>
+<a class="pin" data-n="9" href="#port-9" style="left:20.83%;top:94.38%" aria-label="9: USB-C power input" title="9: USB-C power input">9</a>
+<a class="pin" data-n="10" href="#port-10" style="left:29.76%;top:94.38%" aria-label="10: 12 V power header" title="10: 12 V power header">10</a>
+<a class="pin" data-n="14" href="#port-14" style="left:67.46%;top:5.34%" aria-label="14: PoE header" title="14: PoE header">14</a>
+<a class="pin" data-n="15" href="#port-15" style="left:78.97%;top:23.88%" aria-label="15: Gigabit Ethernet" title="15: Gigabit Ethernet">15</a>
+<a class="pin" data-n="16" href="#port-16" style="left:65.48%;top:58.43%" aria-label="16: QSPI NOR flash" title="16: QSPI NOR flash">16</a>
+<a class="pin" data-n="17" href="#port-17" style="left:80.95%;top:48.03%" aria-label="17: USB stack next to Ethernet" title="17: USB stack next to Ethernet">17</a>
+<a class="pin" data-n="18" href="#port-18" style="left:51.59%;top:57.30%" aria-label="18: LPDDR5 memory" title="18: LPDDR5 memory">18</a>
+<a class="pin" data-n="19" href="#port-19" style="left:81.35%;top:72.19%" aria-label="19: Two USB 2.0 Type-A ports" title="19: Two USB 2.0 Type-A ports">19</a>
+<a class="pin" data-n="20" href="#port-20" style="left:70.04%;top:94.38%" aria-label="20: EDL button" title="20: EDL button">20</a>
+<a class="pin" data-n="21" href="#port-21" style="left:58.33%;top:94.38%" aria-label="21: Headphone jack" title="21: Headphone jack">21</a>
+<a class="pin" data-n="22" href="#port-22" style="left:38.69%;top:94.38%" aria-label="22: HDMI" title="22: HDMI">22</a>
+</div>
+</figure>
+<figure>
+<figcaption>Underside</figcaption>
+<div class="map">
+<img src="media/dragon-bottom.webp" width="2400" height="1400" alt="Underside of the board, flipped left to right. Two camera connectors on the top edge, display connector, microSD slot and a third camera connector down the right, and the eMMC and UFS module socket in the middle." />
+<svg viewBox="0 0 2520 1780" aria-hidden="true" focusable="false">
+<g data-n="11"><line class="l0" x1="2410" y1="1175" x2="2170" y2="1175"/><line class="l1" x1="2410" y1="1175" x2="2170" y2="1175"/><circle cx="2170" cy="1175" r="15"/></g>
+<g data-n="13"><line class="l0" x1="2410" y1="535" x2="2150" y2="535"/><line class="l1" x1="2410" y1="535" x2="2150" y2="535"/><circle cx="2150" cy="535" r="15"/></g>
+<g data-n="23"><line class="l0" x1="1335" y1="965" x2="1200" y2="965"/><line class="l1" x1="1335" y1="965" x2="1200" y2="965"/><circle cx="1200" cy="965" r="15"/><line class="l0" x1="1335" y1="965" x2="1475" y2="965"/><line class="l1" x1="1335" y1="965" x2="1475" y2="965"/><circle cx="1475" cy="965" r="15"/></g>
+<g data-n="24"><line class="l0" x1="650" y1="830" x2="470" y2="880"/><line class="l1" x1="650" y1="830" x2="470" y2="880"/><circle cx="470" cy="880" r="15"/></g>
+<g data-n="25"><line class="l0" x1="1425" y1="95" x2="1190" y2="260"/><line class="l1" x1="1425" y1="95" x2="1190" y2="260"/><circle cx="1190" cy="260" r="15"/><line class="l0" x1="1425" y1="95" x2="1660" y2="260"/><line class="l1" x1="1425" y1="95" x2="1660" y2="260"/><circle cx="1660" cy="260" r="15"/></g>
+<g data-n="M"><line class="l0" x1="1245" y1="1680" x2="1245" y2="1425"/><line class="l1" x1="1245" y1="1680" x2="1245" y2="1425"/><circle cx="1245" cy="1425" r="15"/></g>
+<g data-n="15"><line class="l0" x1="120" y1="460" x2="300" y2="460"/><line class="l1" x1="120" y1="460" x2="300" y2="460"/><circle cx="300" cy="460" r="15"/></g>
+<g data-n="17"><line class="l0" x1="120" y1="880" x2="285" y2="880"/><line class="l1" x1="120" y1="880" x2="285" y2="880"/><circle cx="285" cy="880" r="15"/></g>
+<g data-n="19"><line class="l0" x1="120" y1="1290" x2="278" y2="1290"/><line class="l1" x1="120" y1="1290" x2="278" y2="1290"/><circle cx="278" cy="1290" r="15"/></g>
+<g data-n="21"><line class="l0" x1="1042" y1="1680" x2="1042" y2="1525"/><line class="l1" x1="1042" y1="1680" x2="1042" y2="1525"/><circle cx="1042" cy="1525" r="15"/></g>
+<g data-n="22"><line class="l0" x1="1528" y1="1680" x2="1528" y2="1535"/><line class="l1" x1="1528" y1="1680" x2="1528" y2="1535"/><circle cx="1528" cy="1535" r="15"/></g>
+<g data-n="9"><line class="l0" x1="1998" y1="1680" x2="1998" y2="1500"/><line class="l1" x1="1998" y1="1680" x2="1998" y2="1500"/><circle cx="1998" cy="1500" r="15"/></g>
+</svg>
+<a class="pin" data-n="11" href="#port-11" style="left:95.63%;top:66.01%" aria-label="11: MIPI CSI camera, 4-lane" title="11: MIPI CSI camera, 4-lane">11</a>
+<a class="pin" data-n="12" href="#port-12" style="left:82.14%;top:46.91%" aria-label="12: microSD card slot" title="12: microSD card slot">12</a>
+<a class="pin" data-n="13" href="#port-13" style="left:95.63%;top:30.06%" aria-label="13: MIPI DSI display, 4-lane" title="13: MIPI DSI display, 4-lane">13</a>
+<a class="pin" data-n="23" href="#port-23" style="left:52.98%;top:54.21%" aria-label="23: eMMC / UFS module socket" title="23: eMMC / UFS module socket">23</a>
+<a class="pin" data-n="24" href="#port-24" style="left:25.79%;top:46.63%" aria-label="24: RTC battery connector" title="24: RTC battery connector">24</a>
+<a class="pin" data-n="25" href="#port-25" style="left:56.55%;top:5.34%" aria-label="25: Two MIPI CSI cameras, 2-lane" title="25: Two MIPI CSI cameras, 2-lane">25</a>
+<a class="pin" data-n="M" href="#port-m" style="left:49.40%;top:94.38%" aria-label="M: MIC IN connector" title="M: MIC IN connector">M</a>
+<a class="pin echo" data-n="15" href="#port-15" style="left:4.76%;top:25.84%" aria-label="15: Gigabit Ethernet, seen from below" title="15: Gigabit Ethernet, seen from below">15</a>
+<a class="pin echo" data-n="17" href="#port-17" style="left:4.76%;top:49.44%" aria-label="17: USB stack next to Ethernet, seen from below" title="17: USB stack next to Ethernet, seen from below">17</a>
+<a class="pin echo" data-n="19" href="#port-19" style="left:4.76%;top:72.47%" aria-label="19: Two USB 2.0 Type-A ports, seen from below" title="19: Two USB 2.0 Type-A ports, seen from below">19</a>
+<a class="pin echo" data-n="21" href="#port-21" style="left:41.35%;top:94.38%" aria-label="21: Headphone jack, seen from below" title="21: Headphone jack, seen from below">21</a>
+<a class="pin echo" data-n="22" href="#port-22" style="left:60.63%;top:94.38%" aria-label="22: HDMI, seen from below" title="22: HDMI, seen from below">22</a>
+<a class="pin echo" data-n="9" href="#port-9" style="left:79.29%;top:94.38%" aria-label="9: USB-C power input, seen from below" title="9: USB-C power input, seen from below">9</a>
+</div>
+</figure>
+</div>
+<p class="credit">Board shown: V1.2. Photos <a href="https://docs.radxa.com/en/dragon/q6a/hardware-use/hardware-info">© 2026 Radxa Computer (Shenzhen) Co., Ltd., Radxa Docs</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Numbered markers added. Full size: <a href="media/dragon-top.webp">top</a>, <a href="media/dragon-bottom.webp">underside</a>.</p>
+<div class="ports" id="ports-top">
+<h3>Top side</h3>
+<div class="port" id="port-1" data-n="1"><span class="no">1</span><div><p><strong class="t">Qualcomm QCS6490</strong></p><p class="d">The main processor. Cool it if you run sustained heavy loads.</p></div></div>
+<div class="port" id="port-2" data-n="2"><span class="no">2</span><div><p><strong class="t">40-pin GPIO header</strong></p><p class="d">3.3 V logic for UART, I2C, SPI and other add-ons.</p></div></div>
+<div class="port" id="port-3" data-n="3"><span class="no">3</span><div><p><strong class="t">M.2 M-Key slot</strong></p><p class="d">2230 NVMe SSD, PCIe Gen3 x2. The best place for your daily OS.</p></div></div>
+<div class="port" id="port-4" data-n="4"><span class="no">4</span><div><p><strong class="t">Wi-Fi 6 / Bluetooth 5.4 module</strong></p><p class="d">Needs an external antenna.</p></div></div>
+<div class="port" id="port-5" data-n="5"><span class="no">5</span><div><p><strong class="t">Antenna connectors</strong></p><p class="d">Two sockets, printed WIFI BT and BT on the board.</p></div></div>
+<div class="port" id="port-6" data-n="6"><span class="no">6</span><div><p><strong class="t">Power button</strong></p><p class="d">Starts the board. When it is running, opens the shutdown menu.</p></div></div>
+<div class="port" id="port-7" data-n="7"><span class="no">7</span><div><p><strong class="t">User LED</strong></p><p class="d">Blinks blue when the system is running normally.</p></div></div>
+<div class="port" id="port-8" data-n="8"><span class="no">8</span><div><p><strong class="t">Power LED</strong></p><p class="d">Solid green when the board has power and started normally.</p></div></div>
+<div class="port" id="port-9" data-n="9"><span class="no">9</span><div><p><strong class="t">USB-C power input</strong></p><p class="d">12 V USB-C PD only. It carries no data.</p></div></div>
+<div class="port" id="port-10" data-n="10"><span class="no">10</span><div><p><strong class="t">12 V power header</strong></p><p class="d">Three pins: 12V, GND, PWR. Reversed wiring can damage the board.</p></div></div>
+<div class="port" id="port-14" data-n="14"><span class="no">14</span><div><p><strong class="t">PoE header</strong></p><p class="d">For a separate PoE HAT.</p></div></div>
+<div class="port" id="port-15" data-n="15"><span class="no">15</span><div><p><strong class="t">Gigabit Ethernet</strong></p><p class="d">Also carries PoE when a PoE HAT is fitted.</p></div></div>
+<div class="port" id="port-16" data-n="16"><span class="no">16</span><div><p><strong class="t">QSPI NOR flash</strong></p><p class="d">The 32 MB chip that holds the BIOS (/dev/mtd0).</p></div></div>
+<div class="port" id="port-17" data-n="17"><span class="no">17</span><div><p><strong class="t">USB stack next to Ethernet</strong></p><p class="d">Upper port: USB 2.0. Lower port, blue inside: USB 3.1 OTG, the one used for EDL flashing.</p></div></div>
+<div class="port" id="port-18" data-n="18"><span class="no">18</span><div><p><strong class="t">LPDDR5 memory</strong></p><p class="d">Soldered on, not upgradable.</p></div></div>
+<div class="port" id="port-19" data-n="19"><span class="no">19</span><div><p><strong class="t">Two USB 2.0 Type-A ports</strong></p><p class="d">Good for a keyboard and mouse.</p></div></div>
+<div class="port" id="port-20" data-n="20"><span class="no">20</span><div><p><strong class="t">EDL button</strong></p><p class="d">Hold it while connecting power to enter EDL (9008) flashing mode. Older V1.1 boards print RECOVERY here.</p></div></div>
+<div class="port" id="port-21" data-n="21"><span class="no">21</span><div><p><strong class="t">Headphone jack</strong></p><p class="d">3.5 mm, audio in and out.</p></div></div>
+<div class="port" id="port-22" data-n="22"><span class="no">22</span><div><p><strong class="t">HDMI</strong></p><p class="d">Up to 4K at 30 Hz.</p></div></div>
+</div>
+<div class="ports" id="ports-under">
+<h3>Underside</h3>
+<div class="port" id="port-11" data-n="11"><span class="no">11</span><div><p><strong class="t">MIPI CSI camera, 4-lane</strong></p><p class="d">Printed CAM 1.</p></div></div>
+<div class="port" id="port-12" data-n="12"><span class="no">12</span><div><p><strong class="t">microSD card slot</strong></p><p class="d">Printed TF CARD. Use it for first boot and recovery.</p></div></div>
+<div class="port" id="port-13" data-n="13"><span class="no">13</span><div><p><strong class="t">MIPI DSI display, 4-lane</strong></p><p class="d">Printed LCD.</p></div></div>
+<div class="port" id="port-23" data-n="23"><span class="no">23</span><div><p><strong class="t">eMMC / UFS module socket</strong></p><p class="d">Two connectors for one module: either eMMC or UFS, never both.</p></div></div>
+<div class="port" id="port-24" data-n="24"><span class="no">24</span><div><p><strong class="t">RTC battery connector</strong></p><p class="d">2-pin, 1.25 mm, for a CR2032 battery.</p></div></div>
+<div class="port" id="port-25" data-n="25"><span class="no">25</span><div><p><strong class="t">Two MIPI CSI cameras, 2-lane</strong></p><p class="d">Printed CAM 2 and CAM 3.</p></div></div>
+<div class="port" id="port-m" data-n="M"><span class="no">M</span><div><p><strong class="t">MIC IN connector</strong></p><p class="d">Printed on V1.2 boards. It isn&#x27;t in Radxa&#x27;s port list.</p></div></div>
+</div>
+</section>
+
+<div class="shell">
+<nav class="toc" aria-label="On this page"><details open><summary>On this page</summary>
+<ul>
+<li><a href="#hardware">Hardware traps</a></li>
+<li><a href="#booting">Booting and storage</a></li>
+<li><a href="#firmware">BIOS versions</a></li>
+<li><a href="#first-boot">First boot</a></li>
+<li><a href="#update-bios">Update the BIOS</a></li>
+<li><a href="#choose-os">Choose and flash an OS</a></li>
+<li><a href="#tips">Tips and known problems</a></li>
+<li><a href="#sources">Sources</a></li>
+</ul></details></nav>
+<main>
+<section id="hardware">
+<h2>Hardware traps to know first</h2>
+<p>Unlike most ARM boards, which put U-Boot on every microSD card, the Dragon Q6A (Qualcomm QCS6490) behaves like a small x86 PC. Its UEFI BIOS lives in flash on the board, and it boots standard EFI partitions from whatever storage you attach<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a> <a href="#source-5" aria-label="Source 5">[5]</a></sup>.</p>
+<p>Check these before you plug anything in:</p>
+<ul class="facts">
+<li><strong>There is no OS storage on a bare board.</strong> Only the 32 MB QSPI NOR flash that holds the BIOS is soldered on. Unless you bought a bundle, the microSD slot, M.2 slot and eMMC/UFS socket are all empty<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a></sup>.</li>
+<li><strong>It needs 12 V.</strong> The USB-C port is power-only and expects 12 V over USB-C PD from an adapter that lists a 12 V profile (2 A or more, 30 W or more). A 5 V Raspberry Pi supply won't boot it. The 12 V pin header and PoE, through a separate PoE HAT, also work<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a> <a href="#source-3" aria-label="Source 3">[3]</a> <a href="#source-22" aria-label="Source 22">[22]</a></sup>.</li>
+<li><strong>USB-C carries no data.</strong> Low-level flashing goes through the USB 3.1 Type-A port, which is the lower, blue port in the stack next to Ethernet<sup class="cite"><a href="#source-19" aria-label="Source 19">[19]</a></sup>. Radxa specifies a USB-A to USB-A data cable<sup class="cite"><a href="#source-3" aria-label="Source 3">[3]</a></sup>. Community testing found USB-A to USB-C works too: A end in the Q6A, C end in the PC. Avoid charge-only cables<sup class="cite"><a href="#source-10" aria-label="Source 10">[10]</a></sup>.</li>
+<li><strong>eMMC and UFS share one socket.</strong> You can fit one or the other, not both. Avoid untested third-party modules: Radxa warns that some can short the board, and the warranty doesn't cover it<sup class="cite"><a href="#source-21" aria-label="Source 21">[21]</a></sup>.</li>
+<li><strong>The M.2 slot takes 2230 drives.</strong> It is M-Key, PCIe Gen3 x2, and the drive is held by an M2 × 4 mm screw<sup class="cite"><a href="#source-20" aria-label="Source 20">[20]</a></sup>.</li>
+<li><strong>Wi-Fi 6 and Bluetooth 5.4 need an external antenna</strong><sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a></sup>.</li>
+<li><strong>Displays:</strong> one HDMI port (up to 4K at 30 Hz) and one 4-lane MIPI DSI connector<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a></sup>.</li>
+<li><strong>Plan for cooling.</strong> Expect roughly 1.7–1.8 W at idle, 6–7 W under typical CPU load and about 10 W peak, with temperatures able to pass 90 °C under heavy sustained load. Fit a heatsink or fan for sustained work. <span class="unv">No source confirmed for these figures, so measure your own board.</span></li>
+</ul>
+</section>
+
+<section id="booting">
+<h2>How booting and storage work</h2>
+<h3>Firmware on the board, bootloader on the drive</h3>
+<p>If you are used to UEFI and GRUB as two partitions on one drive, the Q6A is simpler. The UEFI firmware has its own chip. The EFI System Partition (ESP) and GRUB still sit on your OS drive next to Linux<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a> <a href="#source-4" aria-label="Source 4">[4]</a></sup>.</p>
+<div class="tw"><table>
+<thead><tr><th scope="col">Component</th><th scope="col">Location</th><th scope="col">Linux device</th><th scope="col">Touched by an OS install?</th></tr></thead>
+<tbody>
+<tr><th scope="row">UEFI firmware (BIOS)</th><td data-l="Location:">Onboard 32 MB QSPI NOR</td><td data-l="Linux device:"><code>/dev/mtd0</code> (MTD character device)</td><td data-l="Touched by an OS install?">No. Update it only if it's outdated.</td></tr>
+<tr><th scope="row">ESP (GRUB, <code>.efi</code> files)</th><td data-l="Location:">FAT32 partition on the OS drive</td><td data-l="Linux device:">Usually partition 1 (check with <code>lsblk -f</code>)</td><td data-l="Touched by an OS install?">Yes, it's part of the <code>.img</code></td></tr>
+<tr><th scope="row">Root filesystem (<code>/</code>)</th><td data-l="Location:">Linux partition on the OS drive</td><td data-l="Linux device:">Usually partition 2 (check with <code>lsblk -f</code>)</td><td data-l="Touched by an OS install?">Yes, it's part of the <code>.img</code></td></tr>
+</tbody></table></div>
+<p>Linux exposes raw NOR flash through its MTD subsystem, not as a disk. It never appears as <code>/dev/sda</code> or <code>/dev/nvme*</code>, and <code>lsblk</code> hides it unless <code>mtdblock</code> is loaded.</p>
+<ul>
+<li><code>/dev/mmcblk*</code>: microSD and eMMC</li>
+<li><code>/dev/nvme*</code>: M.2 NVMe SSD</li>
+<li><code>/dev/sd*</code>: USB drives and UFS modules</li>
+<li><code>/dev/mtd0</code>: the 32 MB BIOS flash</li>
+</ul>
+<div class="note bad"><p><strong>Never use <code>dd</code> to write to <code>/dev/mtd0</code>.</strong> Reading from it is safe for backups, but NOR flash needs proper erase cycles before a write. Update the firmware only with <code>armbian-install</code> or <code>edl-ng</code>, as shown in <a href="#update-bios">Update the BIOS</a>.</p></div>
+
+<h3>Boot order and hotkeys</h3>
+<ul>
+<li><strong>Default order:</strong> USB, microSD, NVMe SSD, eMMC module, UFS module<sup class="cite"><a href="#source-9" aria-label="Source 9">[9]</a></sup>.</li>
+<li><strong><kbd>F2</kbd> at startup</strong> opens UEFI Setup, with Boot Manager, Boot Maintenance Manager, Radxa Platform Configuration and Reboot into EDL / 9008<sup class="cite"><a href="#source-5" aria-label="Source 5">[5]</a> <a href="#source-11" aria-label="Source 11">[11]</a></sup>.</li>
+<li><strong><kbd>F12</kbd> at startup</strong> opens the one-time boot menu<sup class="cite"><a href="#source-11" aria-label="Source 11">[11]</a></sup>.</li>
+<li><strong>The order is configurable</strong> in UEFI Setup from BIOS <code>260120</code> onward<sup class="cite"><a href="#source-9" aria-label="Source 9">[9]</a></sup>. UFS may need this: Armbian says to set the boot order by hand after flashing UFS<sup class="cite"><a href="#source-16" aria-label="Source 16">[16]</a></sup>.</li>
+<li><strong>OS and firmware updates are separate.</strong> <code>apt upgrade</code> updates GRUB and the kernel on your OS drive, not the BIOS. On Armbian it can also download a newer firmware <em>package</em> (<code>edk2-radxa-dragon-q6a</code>), but nothing is flashed until you run <code>armbian-install</code><sup class="cite"><a href="#source-14" aria-label="Source 14">[14]</a></sup>.</li>
+</ul>
+
+<h3 id="storage">Which storage to use</h3>
+<div class="tw"><table>
+<thead><tr><th scope="col">Storage</th><th scope="col">Interface and speed</th><th scope="col">Sector size</th><th scope="col">Best for</th></tr></thead>
+<tbody>
+<tr><th scope="row">M.2 2230 NVMe</th><td data-l="Interface and speed:">PCIe Gen3 x2. Radxa measured 1,649 MB/s read and 1,467 MB/s write; the link tops out at 2,000 MB/s<sup class="cite"><a href="#source-20" aria-label="Source 20">[20]</a></sup>.</td><td data-l="Sector size:">512 B</td><td data-l="Best for:"><strong>Best daily driver.</strong> Fast, standard, wide OS support</td></tr>
+<tr><th scope="row">UFS 3.1 module</th><td data-l="Interface and speed:">Shared socket. A 128 GB Radxa module read 1,691 MB/s and wrote 1,243 MB/s in one test<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a></sup>. Radxa's own <code>dd</code> test got 1,703 and 388<sup class="cite"><a href="#source-21" aria-label="Source 21">[21]</a></sup>.</td><td data-l="Sector size:"><strong>4096 B</strong></td><td data-l="Best for:">Fast, low-power OS drive that leaves M.2 free for data</td></tr>
+<tr><th scope="row">eMMC module</th><td data-l="Interface and speed:">Shared socket, moderate speed</td><td data-l="Sector size:">512 B</td><td data-l="Best for:">Compact, low-power OS drive</td></tr>
+<tr><th scope="row">microSD</th><td data-l="Interface and speed:">Standard slot; slowest, wears faster</td><td data-l="Sector size:">512 B</td><td data-l="Best for:">First boot, recovery, staging OS installs</td></tr>
+<tr><th scope="row">USB drive</th><td data-l="Interface and speed:">USB 3.1 Type-A or USB 2.0</td><td data-l="Sector size:">512 B</td><td data-l="Best for:">Quick tests, OS installers</td></tr>
+</tbody></table></div>
+<p>Recommended path:</p>
+<ol>
+<li><strong>Start on microSD</strong> (or a USB drive) to prove the board boots, back up the BIOS and stage later installs.</li>
+<li><strong>Move to an M.2 2230 NVMe SSD</strong> for daily use. It uses 512-byte sectors, so every standard image works without a special build, including Armbian <code>vendor</code>, Armbian <code>edge</code> and Windows 11 on ARM<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a> <a href="#source-8" aria-label="Source 8">[8]</a></sup>.</li>
+<li><strong>Choose a Radxa UFS 3.1 module</strong> only if you want the M.2 slot free or the lowest power draw, and are happy using 4096-byte images<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a> <a href="#source-8" aria-label="Source 8">[8]</a></sup>.</li>
+</ol>
+</section>
+
+<section id="firmware">
+<h2>BIOS versions and what they run</h2>
+<p>Version numbers are <code>YYMMDD</code> build dates<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>. The dividing line is <code>260120</code>, when Radxa moved from Qualcomm's Linux-only code to a shared Windows and Linux base, marked <code>_wp_</code> in the file name<sup class="cite"><a href="#source-9" aria-label="Source 9">[9]</a></sup>.</p>
+<div class="vers">
+<article class="ver now"><h3><code>260916</code> <span class="tag ok">Latest</span></h3><p class="when">September 2026, posted October 2026</p><dl>
+<dt>File</dt><dd><code>dragon-q6a_flat_build_wp_260916.zip</code></dd>
+<dt>Codebase</dt><dd><code>qcm6490-wp</code> (Windows + Linux)</dd>
+<dt>Changes</dt><dd>Fixes booting UKI, <code>stubble</code> and <code>systemd-stub</code> kernels. Adds reboot-to-UEFI from Linux, a custom BIOS logo and the I2C RTC in UEFI. Improves PCIe detection, UFS stability and USB compatibility<sup class="cite"><a href="#source-10" aria-label="Source 10">[10]</a></sup>.</dd>
+<dt>Runs</dt><dd>Radxa OS Ubuntu 26.04 (<code>r8</code>)<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>, Armbian 26.11 and later<sup class="cite"><a href="#source-6" aria-label="Source 6">[6]</a></sup>, community Ubuntu 26.04.1 LTS, Windows 11 on ARM</dd>
+<dt>Avoid with</dt><dd><strong>Radxa OS Ubuntu 24.04</strong>, which is incompatible<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup></dd></dl></article>
+<article class="ver"><h3><code>260120</code> <span class="tag">Current for Radxa OS 24.04</span></h3><p class="when">January 2026</p><dl>
+<dt>File</dt><dd><code>dragon-q6a_flat_build_wp_260120.zip</code></dd>
+<dt>Codebase</dt><dd><code>qcm6490-wp</code> (Windows + Linux)</dd>
+<dt>Changes</dt><dd>First shared base. Adds Windows boot, HDMI output in UEFI, configurable boot order, PXE and HTTP netboot, GPIO settings, persistent UEFI variables (kernel 6.18+) and device-tree auto-detection for kernels 6.17 and 6.18.</dd>
+<dt>Runs</dt><dd>Radxa OS Ubuntu 24.04 (<code>r1</code>–<code>r2</code>)<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>, Windows 11 on ARM, older Armbian on 6.18<sup class="cite"><a href="#source-10" aria-label="Source 10">[10]</a></sup></dd>
+<dt>Avoid with</dt><dd><strong>Radxa OS Ubuntu 26.04</strong><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>. Old 6.17 kernels lose <code>/dev/mtd0</code>.</dd></dl></article>
+<article class="ver"><h3><code>251230</code> <span class="tag">Factory only</span></h3><p class="when">December 2025</p><dl>
+<dt>File</dt><dd>Pre-flashed as <code>6.0.251230...KODIAKWP-1</code>; not publicly listed</dd>
+<dt>Codebase</dt><dd>Shared Windows + Linux base, pre-release</dd>
+<dt>Changes</dt><dd>Shipped on some boards before <code>260120</code></dd>
+<dt>Runs</dt><dd>The factory OS</dd>
+<dt>Problems</dt><dd>ADSP/CDSP (<code>-22</code>) errors reported on newer 7.0.x kernels. <span class="unv">No source confirmed.</span> Update to <code>260916</code>; Armbian tested updating a December 2025 BIOS to it on a Q6A<sup class="cite"><a href="#source-14" aria-label="Source 14">[14]</a></sup>.</dd></dl></article>
+<article class="ver"><h3><code>251013</code> <span class="tag">Legacy</span></h3><p class="when">October 2025</p><dl>
+<dt>File</dt><dd><code>dragon-q6a_flat_build_251013.zip</code></dd>
+<dt>Codebase</dt><dd>Qualcomm Linux SPF</dd>
+<dt>Changes</dt><dd>Built-in device tree updated for Linux 6.17; adds <code>UiApp</code> and a fixed boot order</dd>
+<dt>Runs</dt><dd>Early Radxa OS test builds after <code>t2</code> (Linux 6.17)</dd>
+<dt>Problems</dt><dd>Breaks <code>t2</code> and earlier. No Windows, no HDMI output in UEFI, no Ubuntu 26.04.</dd></dl></article>
+<article class="ver"><h3><code>250929</code> <span class="tag">Legacy</span></h3><p class="when">September 2025</p><dl>
+<dt>File</dt><dd><code>dragon-q6a_flat_build_250929.zip</code></dd>
+<dt>Codebase</dt><dd>Qualcomm Linux SPF</dd>
+<dt>Changes</dt><dd>First public snapshot; no UEFI menu over HDMI</dd>
+<dt>Runs</dt><dd>Very early Radxa OS test builds (<code>t2</code> and earlier, Linux 6.16)</dd>
+<dt>Problems</dt><dd>No Windows, no Ubuntu 26.04, too old for current Armbian</dd></dl></article>
+<article class="ver"><h3>Android 15 <span class="tag">Separate track</span></h3><p class="when">October 2026</p><dl>
+<dt>File</dt><dd>Bundled in <code>Q6A-Android15-spi-*-20261008-RC.7z</code></dd>
+<dt>Codebase</dt><dd>Android-specific <code>spinor</code></dd>
+<dt>Changes</dt><dd>Packaged with the OS image. UFS also needs <code>provision_ufs31.xml</code><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>.</dd>
+<dt>Runs</dt><dd>Android 15, on eMMC or UFS only<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup></dd>
+<dt>Avoid with</dt><dd>Not interchangeable with the Linux and Windows firmware above</dd></dl></article>
+</div>
+<div class="note"><p><strong>Booting Armbian doesn't prove you have <code>260916</code>.</strong> Radxa OS Ubuntu 26.04 relies on the UKI fix in <code>260916</code>, but Armbian boots through GRUB with its own kernel and device tree. Older <code>_wp_</code> firmware such as <code>260120</code> or <code>251230</code> can still start it, while causing subtle PCIe, USB, UFS or DSP problems.</p>
+<p>Radxa says Armbian requires the latest UEFI firmware<sup class="cite"><a href="#source-6" aria-label="Source 6">[6]</a></sup>. Treat an older BIOS as good enough to boot and upgrade from, not to stay on, and always check with <code>dmidecode</code>.</p></div>
+</section>
+
+<section id="first-boot">
+<h2>First boot from microSD</h2>
+<form class="check" id="checklist" aria-label="First-boot checklist">
+<h3>Prepare and flash</h3>
+<ul>
+<li data-c="card">Get a U1 or faster microSD card and a <strong>12 V USB-C PD</strong> power supply<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a></sup>.</li>
+<li data-c="image">Download a <strong>standard 512-byte</strong> (non-UFS) image from the <a href="https://armbian.com/boards/radxa-dragon-q6a">Armbian Dragon Q6A page</a><sup class="cite"><a href="#source-8" aria-label="Source 8">[8]</a></sup>. Use Ubuntu 26.04 <code>vendor 7.0.11</code> by default. Pick <code>edge 7.3.1</code> only if you want newer mainline Linux; <a href="#choose-os">compare them here</a>.</li>
+<li data-c="flash">Flash and verify the card. Armbian Imager and Balena Etcher read <code>.img.xz</code> directly; extract it first for <code>edl-ng</code>, or for <code>dd</code> without <code>xzcat</code><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>.</li>
+<li data-c="cooling">Fit a heatsink or fan, plus the antenna if you want Wi-Fi or Bluetooth<sup class="cite"><a href="#source-1" aria-label="Source 1">[1]</a></sup>.</li>
+</ul>
+<h3>Power on</h3>
+<ul>
+<li data-c="connect">Insert the microSD card, then connect HDMI, a keyboard and optional Ethernet <strong>before</strong> applying power.</li>
+<li data-c="power">Connect 12 V USB-C power. On a healthy boot the power LED is solid green and the status LED blinks blue<sup class="cite"><a href="#source-22" aria-label="Source 22">[22]</a></sup>.</li>
+<li data-c="keys">Optional: tap <kbd>F2</kbd> at startup to confirm UEFI Setup opens, or <kbd>F12</kbd> for the boot menu<sup class="cite"><a href="#source-5" aria-label="Source 5">[5]</a> <a href="#source-11" aria-label="Source 11">[11]</a></sup>.</li>
+<li data-c="wizard">Complete the Armbian first-boot wizard: root password, user account and locale<sup class="cite"><a href="#source-6" aria-label="Source 6">[6]</a></sup>.</li>
+</ul>
+<h3>Check and back up the BIOS</h3>
+<ul>
+<li data-c="version">Check the installed BIOS version and note its 6-digit date code<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>.</li>
+<li data-c="mtd">Confirm <code>/dev/mtd0</code> is listed in <code>/proc/mtd</code> at 32 MB (<code>02000000</code>).</li>
+<li data-c="backup">Back up <code>/dev/mtd0</code>, then copy the <code>.bin</code> file and its checksum to another machine.</li>
+<li data-c="current">Confirm you are on <code>260916</code>. If it's older, go to <a href="#update-bios">Update the BIOS</a><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a> <a href="#source-6" aria-label="Source 6">[6]</a></sup>.</li>
+</ul>
+<p class="check-foot" id="check-foot" hidden><span id="check-n" role="status"></span> <button type="button" class="btn" id="check-reset">Clear checklist</button></p>
+</form>
+<h3 id="backup-commands">Check and backup commands</h3>
+<div class="cmd"><div class="cmd-h"><span class="t">Check the BIOS version</span></div><pre tabindex="0"><code>sudo dmidecode -s bios-version</code></pre></div>
+<p>Example output: <code>6.0.260120.BOOT.MXF.1.0.1-00549-KODIAKWP-1</code></p>
+<div class="cmd"><div class="cmd-h"><span class="t">Confirm the 32 MB flash is visible</span></div><pre tabindex="0"><code>cat /proc/mtd
+ls -l /dev/mtd*</code></pre></div>
+<p>It is hidden while Hypervisor Override (EL2) is enabled in UEFI.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Back up the BIOS flash</span></div><pre tabindex="0"><code>sudo dd if=/dev/mtd0 of=~/q6a-spi-backup.bin bs=4M status=progress</code></pre></div>
+<div class="cmd"><div class="cmd-h"><span class="t">Check the backup</span></div><pre tabindex="0"><code>stat -c %s ~/q6a-spi-backup.bin
+sudo sha256sum /dev/mtd0 ~/q6a-spi-backup.bin</code></pre></div>
+<p>The size must be <code>33554432</code> bytes and both checksums must match. If they differ, UEFI may have saved a setting in between, so repeat the backup and the check. Copy the file off the board afterwards.</p>
+<div class="note"><p>If Armbian won't boot, or boot-loops on the stock firmware, go straight to <a href="#method-c">Method C</a> and flash <code>260916</code> from a PC.</p></div>
+</section>
+
+<section id="update-bios">
+<h2>Update the BIOS to <code>260916</code></h2>
+<div class="tw"><table>
+<thead><tr><th scope="col">Method</th><th scope="col">Use it when</th><th scope="col">Needs a PC?</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="#method-a">A. <code>armbian-install</code></a></th><td data-l="Use it when:"><strong>Recommended.</strong> Armbian boots and <code>/dev/mtd0</code> is visible</td><td data-l="Needs a PC?">No</td></tr>
+<tr><th scope="row"><a href="#method-b">B. <code>edl-ng</code> on the Q6A</a></th><td data-l="Use it when:">You run another Linux OS, or Method A isn't available</td><td data-l="Needs a PC?">No</td></tr>
+<tr><th scope="row"><a href="#method-c">C. EDL (9008) mode</a></th><td data-l="Use it when:">The board won't boot, <code>/dev/mtd0</code> is hidden, or you need recovery</td><td data-l="Needs a PC?">Yes</td></tr>
+</tbody></table></div>
+<div class="note bad"><p><strong>Running Radxa OS Ubuntu 24.04?</strong> Don't install <code>260916</code>. The two are incompatible, so stay on <code>260120</code><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>.</p></div>
+
+<h3 id="method-a">Method A: <code>armbian-install</code></h3>
+<p>This works the same way on <code>vendor</code> and <code>edge</code>. It backs up the flash, writes the new firmware and verifies the result. Armbian tested it on a Q6A going from the December 2025 BIOS to <code>260916</code>, followed by a successful cold boot<sup class="cite"><a href="#source-14" aria-label="Source 14">[14]</a></sup>. That run predates the current 7.0.11 and 7.3.1 kernels, but access to the flash was later tested on both<sup class="cite"><a href="#source-15" aria-label="Source 15">[15]</a></sup>.</p>
+<ol class="steps">
+<li><p><strong>Update packages</strong>, including the firmware package, then reboot into the updated kernel.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Update packages</span></div><pre tabindex="0"><code>sudo apt update &amp;&amp; sudo apt upgrade</code></pre></div>
+<div class="cmd"><div class="cmd-h"><span class="t">Reboot</span></div><pre tabindex="0"><code>sudo reboot</code></pre></div></li>
+<li><p><strong>Confirm</strong> the flash is visible and the firmware package is installed.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Check the flash and package</span></div><pre tabindex="0"><code>ls -l /dev/mtd0
+apt policy edk2-radxa-dragon-q6a</code></pre></div></li>
+<li><p><strong>Make your own backup</strong> with the <a href="#backup-commands">backup commands</a> and copy it off the board.</p></li>
+<li><p><strong>Flash.</strong> Don't cut power while this runs.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Flash the BIOS</span><span class="r">Overwrites the BIOS</span></div><pre tabindex="0"><code>sudo armbian-install bootloader --target mtd</code></pre></div></li>
+<li><p><strong>Reboot only if it finished without errors</strong>, then check the version.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Reboot</span></div><pre tabindex="0"><code>sudo reboot</code></pre></div>
+<div class="cmd"><div class="cmd-h"><span class="t">Check the BIOS version</span></div><pre tabindex="0"><code>sudo dmidecode -s bios-version</code></pre></div></li>
+</ol>
+<p>If <code>/dev/mtd0</code> is missing, use Method C. If <code>armbian-install</code> doesn't accept that command, use Method B.</p>
+
+<h3 id="prep-bc">Prepare for Methods B and C</h3>
+<p>Both use <code>edl-ng</code> v1.6.0 and BIOS firmware <code>260916</code> from Radxa's <a href="https://docs.radxa.com/en/dragon/q6a/download">resource downloads</a><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a> <a href="#source-4" aria-label="Source 4">[4]</a> <a href="#source-10" aria-label="Source 10">[10]</a></sup>. Choose the <code>edl-ng</code> build for the machine that runs the command:</p>
+<ul>
+<li><code>linux-arm64</code> when flashing on the Q6A itself (Method B)</li>
+<li><code>linux-x64</code> when flashing from an x86-64 Linux PC (Method C)<sup class="cite"><a href="#source-4" aria-label="Source 4">[4]</a></sup></li>
+</ul>
+<div class="cmd"><div class="cmd-h"><span class="t">Extract the firmware</span></div><pre tabindex="0"><code>unzip dragon-q6a_flat_build_wp_260916.zip -d q6a-fw-260916</code></pre></div>
+<p>Extract <code>edl-ng</code> too, then put it on your PATH. Replace <code>/path/to/edl-ng</code> with its full path.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Install edl-ng</span></div><pre tabindex="0"><code>chmod +x /path/to/edl-ng
+sudo ln -sf /path/to/edl-ng /usr/local/bin/edl-ng
+edl-ng --version</code></pre></div>
+<p>Always run <code>edl-ng</code> from the folder that holds <code>prog_firehose_ddr.elf</code>, <code>rawprogram0.xml</code> and <code>patch0.xml</code>, so it can find the <code>.bin</code> files.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Enter the firmware folder</span></div><pre tabindex="0"><code>cd q6a-fw-260916/flat_build/spinor/dragon-q6a</code></pre></div>
+
+<h3 id="method-b">Method B: <code>edl-ng</code> on the Q6A</h3>
+<p>Use this when Linux is running on the Q6A and <code>/dev/mtd0</code> is visible. It needs the <code>linux-arm64</code> build<sup class="cite"><a href="#source-9" aria-label="Source 9">[9]</a> <a href="#source-11" aria-label="Source 11">[11]</a></sup>.</p>
+<ol class="steps">
+<li><p><strong>Confirm the flash is there</strong> and back it up with the <a href="#backup-commands">backup commands</a> if you haven't already.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Confirm mtd0</span></div><pre tabindex="0"><code>cat /proc/mtd</code></pre></div></li>
+<li><p><strong>Flash it.</strong> Don't add <code>--loader</code> or <code>--memory</code> here.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Flash the BIOS from the board</span><span class="r">Overwrites the BIOS</span></div><pre tabindex="0"><code>sudo edl-ng --hostdev-as-target /dev/mtd0 rawprogram rawprogram0.xml patch0.xml</code></pre></div></li>
+<li><p><strong>Reboot</strong> once it completes without errors.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Reboot</span></div><pre tabindex="0"><code>sudo reboot</code></pre></div></li>
+</ol>
+<p>If <code>mtd0</code> is missing, Hypervisor Override (EL2) is probably enabled in UEFI. Use Method C instead.</p>
+
+<h3 id="method-c">Method C: EDL (9008) mode from a PC</h3>
+<p>Use this when the board won't boot, <code>/dev/mtd0</code> is hidden, or you need recovery<sup class="cite"><a href="#source-3" aria-label="Source 3">[3]</a> <a href="#source-4" aria-label="Source 4">[4]</a></sup>. The <a href="#board" data-show="edl">board map</a> shows the button and ports.</p>
+<ol class="steps">
+<li><p><strong>Enter EDL mode</strong> one of two ways<sup class="cite"><a href="#source-3" aria-label="Source 3">[3]</a> <a href="#source-5" aria-label="Source 5">[5]</a></sup>:</p>
+<ul><li><strong>Button:</strong> hold the EDL button, plug in 12 V USB-C power, then release the button.</li>
+<li><strong>BIOS:</strong> press <kbd>F2</kbd> at startup and choose Reboot into EDL / 9008.</li></ul></li>
+<li><p><strong>Connect the USB 3.1 Type-A port</strong> (lower, blue) to your PC with a USB-A to USB-A or USB-A to USB-C data cable<sup class="cite"><a href="#source-3" aria-label="Source 3">[3]</a> <a href="#source-10" aria-label="Source 10">[10]</a></sup>.</p></li>
+<li><p><strong>Check that the PC sees it</strong><sup class="cite"><a href="#source-3" aria-label="Source 3">[3]</a></sup>. Look for <code>ID 05c6:9008 Qualcomm, Inc. Gobi Wireless Modem (EDL mode)</code>.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Detect the board (run on the PC)</span></div><pre tabindex="0"><code>lsusb | grep -i qualcomm</code></pre></div></li>
+<li><p><strong>Flash</strong> from inside the extracted firmware folder<sup class="cite"><a href="#source-4" aria-label="Source 4">[4]</a></sup>.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Flash the BIOS over USB (run on the PC)</span><span class="r">Overwrites the BIOS</span></div><pre tabindex="0"><code>sudo edl-ng --memory=spinor rawprogram rawprogram0.xml patch0.xml --loader=prog_firehose_ddr.elf</code></pre></div></li>
+<li><p><strong>Restart the board</strong> with this command, or unplug and replug power<sup class="cite"><a href="#source-4" aria-label="Source 4">[4]</a></sup>.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">Restart the board (run on the PC)</span></div><pre tabindex="0"><code>sudo edl-ng reset</code></pre></div></li>
+</ol>
+<details class="more"><summary>Flashing from Windows</summary>
+<p>Install the Qualcomm driver by running <code>Install.bat</code> as Administrator. If you get an error about <code>libusb-1.0</code>, install <code>vc_redist</code>. Then run this from the <code>edl-ng.exe</code> folder, with your own paths<sup class="cite"><a href="#source-3" aria-label="Source 3">[3]</a> <a href="#source-4" aria-label="Source 4">[4]</a></sup>:</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Flash the BIOS from Windows</span><span class="r">Overwrites the BIOS</span></div><pre tabindex="0"><code>.\edl-ng.exe --memory=spinor --loader C:\path\to\prog_firehose_ddr.elf rawprogram C:\path\to\rawprogram0.xml C:\path\to\patch0.xml</code></pre></div></details>
+
+<h3 id="verify">Verify, or recover from a bad flash</h3>
+<ul>
+<li><strong>It takes about 1–2 minutes.</strong> Don't unplug power midway. If it is interrupted, EDL mode can recover it.</li>
+<li><strong>A missing <code>fat12test.bin</code> is harmless</strong> as long as the remaining partitions finish writing cleanly<sup class="cite"><a href="#source-9" aria-label="Source 9">[9]</a></sup>.</li>
+<li><strong>After the reboot</strong>, <code>sudo dmidecode -s bios-version</code> should contain <code>260916</code>, for example <code>6.0.260916.BOOT.MXF...</code><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>.</li>
+<li><strong>If a flash goes wrong</strong>, use Method C to flash the official <code>260916</code> package. This is the normal way back, and it doesn't need your backup.</li>
+<li><strong>Keep the <code>.bin</code> backup as a last resort.</strong> No tested procedure for writing the raw file back was found, and parts of the flash are protected by TrustZone<sup class="cite"><a href="#source-14" aria-label="Source 14">[14]</a></sup>. Never restore it with <code>dd</code>. If the official firmware doesn't recover the board, ask Radxa support first.</li>
+</ul>
+<details class="more"><summary>Last resort: erase the BIOS partitions, then flash again</summary>
+<p>Use this only if the board still won't boot after flashing<sup class="cite"><a href="#source-4" aria-label="Source 4">[4]</a></sup>. It can't boot at all while these partitions are erased, so run the Method C flash command again straight afterwards.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Erase the BIOS partitions (run on the PC)</span><span class="r">Board can't boot until reflashed</span></div><pre tabindex="0"><code>for part in ddr uefi devcfg xbl VarStore; do
+  sudo edl-ng --memory spinor -l prog_firehose_ddr.elf erase-part "$part"
+done</code></pre></div></details>
+</section>
+
+<section id="choose-os">
+<h2>Choose and flash your OS</h2>
+<h3>Which Armbian kernel</h3>
+<p>Both boot the Q6A and both can reach the BIOS flash, so BIOS support isn't a reason to pick one over the other<sup class="cite"><a href="#source-15" aria-label="Source 15">[15]</a></sup>.</p>
+<div class="tw"><table>
+<thead><tr><th scope="col">Compare</th><th scope="col"><code>vendor 7.0.11</code> (default)</th><th scope="col"><code>edge 7.3.1</code></th></tr></thead>
+<tbody>
+<tr><th scope="row">Based on</th><td data-l="vendor 7.0.11 (default):">Radxa's own kernel<sup class="cite"><a href="#source-15" aria-label="Source 15">[15]</a></sup></td><td data-l="edge 7.3.1:">Mainline Linux plus Armbian patches<sup class="cite"><a href="#source-15" aria-label="Source 15">[15]</a></sup></td></tr>
+<tr><th scope="row">Armbian's recommended images</th><td data-l="vendor 7.0.11 (default):">Yes, both of them<sup class="cite"><a href="#source-8" aria-label="Source 8">[8]</a></sup></td><td data-l="edge 7.3.1:">No</td></tr>
+<tr><th scope="row">Ready-made UFS images</th><td data-l="vendor 7.0.11 (default):">Yes<sup class="cite"><a href="#source-8" aria-label="Source 8">[8]</a></sup></td><td data-l="edge 7.3.1:">No, build from source</td></tr>
+<tr><th scope="row">DSI panel and camera drivers</th><td data-l="vendor 7.0.11 (default):">Included</td><td data-l="edge 7.3.1:">Left out<sup class="cite"><a href="#source-15" aria-label="Source 15">[15]</a></sup></td></tr>
+<tr><th scope="row">Best for</th><td data-l="vendor 7.0.11 (default):">First setup, daily use</td><td data-l="edge 7.3.1:">Newer mainline features, testing</td></tr>
+</tbody></table></div>
+
+<h3>Which image</h3>
+<div class="note bad"><p><strong>Match the sector size.</strong> A 512-byte image won't boot from UFS, and a 4096-byte image won't boot from microSD, NVMe or eMMC.</p></div>
+<h4>Armbian 26.11.3</h4>
+<p>Get it from the <a href="https://armbian.com/boards/radxa-dragon-q6a">Armbian download page</a><sup class="cite"><a href="#source-8" aria-label="Source 8">[8]</a></sup>.</p>
+<ul>
+<li><strong>microSD, USB, eMMC or NVMe:</strong> any standard (non-UFS) image, 512 B.
+<ul><li><code>vendor 7.0.11</code>: Ubuntu 26.04 (Gnome, KDE Plasma, Minimal), Debian 13 (Minimal, Home Assistant)</li>
+<li><code>edge 7.3.1</code>: Ubuntu 26.04 (Gnome, KDE Plasma, Minimal), Debian 13 (Minimal), Debian 14 (Hyprland)</li></ul></li>
+<li><strong>UFS:</strong> an image labeled <strong>Type: UFS</strong>, 4096 B. Ready-made ones exist for <code>vendor 7.0.11</code> only: Ubuntu 26.04 (Gnome, Cinnamon, Minimal) and Debian 13 (Minimal). For <code>edge</code> on UFS, build from source with the Armbian build framework's <code>ufs</code> extension.</li>
+</ul>
+<h4>Radxa OS</h4>
+<p>Get it from <a href="https://docs.radxa.com/en/dragon/q6a/download">Radxa's download page</a><sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a></sup>.</p>
+<ul>
+<li><code>*_512.img.xz</code> for microSD, USB, eMMC and NVMe</li>
+<li><code>*_4096.img.xz</code> for UFS</li>
+<li>Match Ubuntu 26.04 (<code>r8</code>) with BIOS <code>260916</code>, and Ubuntu 24.04 (<code>r2</code>) with BIOS <code>260120</code></li>
+</ul>
+<div class="note"><p><strong>Use a fresh image to change drives.</strong> This guide avoids <code>armbian-install</code>'s option for copying a running system to another drive, because of reports that it can miss the UEFI boot partition. <span class="unv">No source confirmed.</span> This doesn't affect using it for the BIOS update above.</p></div>
+
+<h3 id="flash">Flash it</h3>
+<div class="note bad"><p><strong><code>dd</code> erases whatever drive you name.</strong> List your drives first and match the size and model. The commands below use placeholder device names, so they fail until you put in the real one.</p>
+<div class="cmd"><div class="cmd-h"><span class="t">List drives</span></div><pre tabindex="0"><code>lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINTS</code></pre></div></div>
+<p><strong>For every EDL command below:</strong> put the board in EDL mode (<a href="#method-c">Method C</a>, steps 1–2), extract the <code>.img</code> first, and run the command from the firmware folder that holds <code>prog_firehose_ddr.elf</code>.</p>
+
+<h4 id="flash-sd">microSD card or USB drive <span class="tag">512-byte image</span></h4>
+<p>Use Armbian Imager, Balena Etcher, or <code>dd</code> on Linux. Replace <code>sdX</code>.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Write a card or USB drive</span><span class="r">Erases the target</span></div><pre tabindex="0"><code>xzcat Armbian_*.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync</code></pre></div>
+
+<h4 id="flash-nvme">M.2 2230 NVMe SSD <span class="tag">512-byte image</span></h4>
+<ul>
+<li><strong>With a USB enclosure:</strong> flash it on your PC like a USB drive, then fit it in the M.2 slot.</li>
+<li><strong>From microSD, no enclosure:</strong> boot from microSD, extract the <code>.img</code>, and find the drive with <code>lsblk</code>. It is usually <code>nvme0n1</code>, so replace <code>nvmeXn1</code>.</li>
+</ul>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Write NVMe from microSD</span><span class="r">Erases the target</span></div><pre tabindex="0"><code>sudo dd if=your-512-image.img of=/dev/nvmeXn1 bs=4M status=progress conv=fsync</code></pre></div>
+<p>Check the new partitions with <code>lsblk</code>, shut down, <strong>remove the microSD card</strong> because it boots before NVMe, and power on.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Write NVMe over EDL (run on the PC)</span><span class="r">Erases the target</span></div><pre tabindex="0"><code>sudo edl-ng --loader prog_firehose_ddr.elf --memory nvme write-sector 0 your-512-image.img</code></pre></div>
+<p>Then restart the board with <code>sudo edl-ng reset</code>.</p>
+
+<h4 id="flash-emmc">eMMC module <span class="tag">512-byte image</span></h4>
+<p>Line up the notched corners on the combo socket and press each end until it clicks<sup class="cite"><a href="#source-21" aria-label="Source 21">[21]</a></sup>.</p>
+<ul>
+<li><strong>With an eMMC reader:</strong> flash the image on your PC, then fit the module.</li>
+<li><strong>From microSD:</strong> boot from microSD and run <code>lsblk</code>. The eMMC is usually <code>mmcblk0</code> or <code>mmcblk1</code>, and so is the card you are running from. Check sizes and mount points, then replace <code>mmcblkX</code>.</li>
+</ul>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Write eMMC from microSD</span><span class="r">Erases the target</span></div><pre tabindex="0"><code>sudo dd if=your-512-image.img of=/dev/mmcblkX bs=4M status=progress conv=fsync</code></pre></div>
+<p>Shut down, remove the microSD card and boot.</p>
+<p>Over EDL, Radxa uses <code>--slot 0</code> for eMMC<sup class="cite"><a href="#source-18" aria-label="Source 18">[18]</a></sup> and <code>--slot 1</code> for microSD<sup class="cite"><a href="#source-17" aria-label="Source 17">[17]</a></sup>. Remove the microSD card first anyway, so a wrong slot number can't overwrite it.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Write eMMC over EDL (run on the PC)</span><span class="r">Erases the target</span></div><pre tabindex="0"><code>sudo edl-ng --loader prog_firehose_ddr.elf --memory Sdcc --slot 0 write-sector 0 your-512-image.img</code></pre></div>
+<p>Then restart the board with <code>sudo edl-ng reset</code>.</p>
+
+<h4 id="flash-ufs">UFS module <span class="tag alt">4096-byte image</span></h4>
+<p>Fit it in the combo socket the same way as eMMC, and double-check that you have a UFS (4096) image<sup class="cite"><a href="#source-2" aria-label="Source 2">[2]</a> <a href="#source-8" aria-label="Source 8">[8]</a></sup>.</p>
+<ul>
+<li><strong>With a UFS reader:</strong> flash the UFS image on your PC, then fit the module.</li>
+<li><strong>From microSD:</strong> boot from microSD and <strong>unplug any USB drives</strong>, because they also appear as <code>/dev/sd*</code>. Confirm the UFS module by size in <code>lsblk</code>. It is usually <code>sda</code>, so replace <code>sdX</code>.</li>
+</ul>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Write UFS from microSD</span><span class="r">Erases the target</span></div><pre tabindex="0"><code>sudo dd if=your-ufs-4096-image.img of=/dev/sdX bs=4M status=progress conv=fsync</code></pre></div>
+<p>Shut down, remove the microSD card and boot.</p>
+<div class="cmd risk"><div class="cmd-h"><span class="t">Write UFS over EDL (run on the PC)</span><span class="r">Erases the target</span></div><pre tabindex="0"><code>sudo edl-ng --loader prog_firehose_ddr.elf --memory UFS write-sector 0 your-ufs-4096-image.img</code></pre></div>
+<p>Then restart the board with <code>sudo edl-ng reset</code><sup class="cite"><a href="#source-6" aria-label="Source 6">[6]</a></sup>.</p>
+<p><strong>If it doesn't boot from UFS</strong>, press <kbd>F2</kbd> and set UFS in the boot order. Armbian says this has to be done by hand after flashing<sup class="cite"><a href="#source-16" aria-label="Source 16">[16]</a></sup>.</p>
+</section>
+
+<section id="tips">
+<h2>After install: tips and known problems</h2>
+<h3 id="ethernet">Ethernet sometimes missing after boot</h3>
+<p>One user on BIOS <code>260916</code> found that <code>enp1s0</code> was missing in about 6 of 10 boots, and saw the same on Radxa OS<sup class="cite"><a href="#source-13" aria-label="Source 13">[13]</a></sup>. Their logs came from the vendor kernel, so switching between <code>vendor</code> and <code>edge</code> may not help. An Armbian moderator couldn't reproduce it.</p>
+<ul>
+<li><strong>Symptom:</strong> the Ethernet LED blinks during BIOS, then stays off once Linux starts.</li>
+<li><strong>Cause so far:</strong> the PCIe link to the network chip never comes up, so Linux never sees the chip. The user suspects hardware, and no fix was posted as of mid-December 2026.</li>
+<li><strong>Workaround:</strong> reboot until the interface appears. Reloading <code>r8169</code> is unlikely to help, because there is no detected device for the driver to use.</li>
+<li><strong>Running headless?</strong> Test at least 10 cold and warm boots first, and keep Wi-Fi or a serial console as a fallback. If it happens often, send the logs to Radxa.</li>
+</ul>
+<div class="cmd"><div class="cmd-h"><span class="t">Check whether Ethernet was detected</span></div><pre tabindex="0"><code>ip link show
+lspci -nnk | grep -A3 -i ethernet
+sudo dmesg | grep -iE 'r8169|enp1s0|pcie'</code></pre></div>
+<h3 id="kvm">KVM and hardware video encoding</h3>
+<p>If you need KVM, or if using the hardware video encoder reboots the board, press <kbd>F2</kbd> at boot and enable <strong>Hypervisor Settings → Hypervisor Override</strong><sup class="cite"><a href="#source-7" aria-label="Source 7">[7]</a></sup>. This switches Linux from EL1 to EL2.</p>
+<p>The trade-off is that <code>/dev/mtd0</code> disappears while EL2 is active. To update the BIOS, use <a href="#method-c">Method C</a> or turn the override off again.</p>
+<h3 id="ufs-temp">False UFS temperature on <code>edge 7.3.1</code></h3>
+<p>One user on Armbian 26.11.3 saw the UFS sensor read about 72 °C on a cold boot and more than 90 °C under load, <strong>with no UFS module installed</strong><sup class="cite"><a href="#source-12" aria-label="Source 12">[12]</a></sup>. They suspect a missing device-tree setting (PMIC GPIO2), not real overheating, and their patched version read about 46 °C. No official fix was posted, and the thread doesn't say whether <code>vendor</code> is affected.</p>
+<h3 id="other-tips">Smaller things</h3>
+<ul>
+<li><strong>Something missing on <code>edge</code>?</strong> If Wi-Fi, Bluetooth, audio, a DSI panel, a camera or the NPU doesn't work, test <code>vendor 7.0.11</code> before you suspect the hardware or BIOS.</li>
+<li><strong>System settings:</strong> use <code>armbian-config</code> for static IP and network setup, shell changes, SSH 2FA and common software<sup class="cite"><a href="#source-6" aria-label="Source 6">[6]</a></sup>.</li>
+<li><strong>Updating Radxa OS:</strong> use <code>sudo rsetup</code>, then System → System Update. A plain <code>apt upgrade</code> can leave Radxa OS unbootable<sup class="cite"><a href="#source-7" aria-label="Source 7">[7]</a></sup>.</li>
+</ul>
+</section>
+
+<section id="sources">
+<h2>Sources</h2>
+<ol class="src">
+<li id="source-1">SBCwiki: <a href="https://sbcwiki.com/docs/soc-manufacturers/qualcomm/dragonwing-6490/boards/radxa-dragon-q6a/">Radxa Dragon Q6A</a></li>
+<li id="source-2">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/download">Resource downloads</a></li>
+<li id="source-3">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/low-level-dev/edl-mode">Entering EDL mode</a></li>
+<li id="source-4">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/low-level-dev/spi-fw">Flashing BIOS firmware</a></li>
+<li id="source-5">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/low-level-dev/bios">BIOS introduction</a></li>
+<li id="source-6">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/other-system/armbian">Armbian</a></li>
+<li id="source-7">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/faq">Frequently asked questions</a></li>
+<li id="source-8">Armbian: <a href="https://armbian.com/boards/radxa-dragon-q6a">Dragon Q6A download page</a></li>
+<li id="source-9">Radxa forum: <a href="https://forum.radxa.com/t/radxa-dragon-q6a-firmware-snapshot/28886">Dragon Q6A firmware snapshot</a></li>
+<li id="source-10">Radxa forum: <a href="https://forum.radxa.com/t/radxa-dragon-q6a-firmware-snapshot/28886?page=2">Firmware snapshot, page 2 (260916 changelog and USB-A to C cable note)</a></li>
+<li id="source-11">Radxa forum: <a href="https://forum.radxa.com/t/question-bios-and-boot-sequence/30235">BIOS and boot sequence (F2, F12 and --hostdev-as-target)</a></li>
+<li id="source-12">Armbian forum: <a href="https://forum.armbian.com/topic/63217-radxa-dragon-q6a-incorrect-ufs-temperature-readings-due-to-missing-adc-pinctrl-configuration-in-device-tree/">Incorrect UFS temperature readings</a></li>
+<li id="source-13">Armbian forum: <a href="https://forum.armbian.com/topic/63310-unstable-ethernet-connection-at-start-up/">Unstable Ethernet connection at start up</a></li>
+<li id="source-14">Armbian build: <a href="https://github.com/armbian/build/pull/11007">Expose the SPI NOR and update firmware from armbian-install (#11007)</a></li>
+<li id="source-15">Armbian build: <a href="https://github.com/armbian/build/pull/11207">Move vendor to Radxa 7.0.11 and edge to Linux 7.3.1 (#11207)</a></li>
+<li id="source-16">Armbian forum: <a href="https://forum.armbian.com/topic/61702-armbian-newsletter-sbc-storage/">Newsletter: SBC storage (UFS boot order note)</a></li>
+<li id="source-17">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/getting-started/install-system/usb-system/usb-microsd">Flash microSD over USB</a></li>
+<li id="source-18">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/getting-started/install-system/usb-system/usb-emmc">Flash eMMC over USB</a></li>
+<li id="source-19">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/hardware-use/hardware-info">Hardware information (port list)</a></li>
+<li id="source-20">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/hardware-use/nvme">M.2 M-Key 2230 slot</a></li>
+<li id="source-21">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/hardware-use/ufs-emmc-com">eMMC/UFS module socket</a></li>
+<li id="source-22">Radxa Docs: <a href="https://docs.radxa.com/en/dragon/q6a/hardware-use/power-header">Power interface</a></li>
+</ol>
+</section>
+</main>
+</div>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'waypoints:radxa-dragon-q6a-setup-guide';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ---- board map ---- */
+  var SETS = {
+    all: { p: null, t: 'Select a number on either photo to see what it is.' },
+    boot: { p: ['12', '22', '17', '19', '15', '9'], t: 'First boot: insert the microSD card (12, underside), connect HDMI (22), a USB keyboard (17 or 19) and optional Ethernet (15). Connect 12 V USB-C power (9) last.' },
+    edl: { p: ['20', '9', '17'], t: 'EDL flashing: hold the EDL button (20), plug in 12 V USB-C power (9), then release the button. Connect the lower, blue USB port in the stack at 17 to your PC.' },
+    storage: { p: ['12', '3', '23', '17', '19'], t: 'Storage: microSD (12), M.2 2230 NVMe (3), one eMMC or UFS module (23), or a USB drive (17 or 19).' }
+  };
+  var say = $('#say'), current = 'all';
+  function mark(n) {
+    $$('.pin,.port').forEach(function (e) { e.classList.toggle('on', n !== null && e.dataset.n === n); });
+  }
+  function show(name) {
+    var s = SETS[name]; if (!s) return;
+    current = name; mark(null);
+    $$('[data-n]').forEach(function (e) { e.classList.toggle('off', !!s.p && s.p.indexOf(e.dataset.n) < 0); });
+    $$('.ports').forEach(function (g) { g.hidden = !$('.port:not(.off)', g); });
+    var r = $('.pick input[value="' + name + '"]'); if (r) r.checked = true;
+    say.textContent = s.t;
+  }
+  $$('.pick input').forEach(function (i) { i.addEventListener('change', function () { show(i.value); }); });
+  $$('.pin').forEach(function (a) {
+    a.addEventListener('click', function (ev) {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+      ev.preventDefault();
+      var n = a.dataset.n, port = $('.port[data-n="' + n + '"]');
+      if (a.classList.contains('off')) show('all');
+      mark(n);
+      say.textContent = '';
+      var b = document.createElement('strong');
+      b.textContent = n + '. ' + $('.t', port).textContent + '. ';
+      say.appendChild(b);
+      say.appendChild(document.createTextNode($('.d', port).textContent));
+    });
+  });
+  $$('[data-show]').forEach(function (a) { a.addEventListener('click', function () { show(a.dataset.show); }); });
+  show('all');
+
+  /* ---- copy buttons ---- */
+  function fallback(text) {
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    t.remove(); return ok;
+  }
+  $$('.cmd').forEach(function (box) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy';
+    b.setAttribute('aria-label', 'Copy: ' + $('.t', box).textContent);
+    b.addEventListener('click', function () {
+      var text = $('code', box).textContent;
+      function done(ok) { b.textContent = ok ? 'Copied' : 'Failed'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
+      else done(fallback(text));
+    });
+    $('.cmd-h', box).appendChild(b);
+  });
+
+  /* ---- checklist, remembered in this browser ---- */
+  var items = $$('#checklist li[data-c]'), state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { state = {}; }
+  if (typeof state !== 'object' || !state.checks || typeof state.checks !== 'object') state = { checks: {} };
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function count() {
+    var n = items.filter(function (li) { return $('input', li).checked; }).length;
+    $('#check-n').textContent = n + ' of ' + items.length + ' done';
+    items.forEach(function (li) { li.classList.toggle('done', $('input', li).checked); });
+  }
+  items.forEach(function (li, i) {
+    var body = document.createElement('div'), box = document.createElement('input');
+    while (li.firstChild) body.appendChild(li.firstChild);
+    body.id = 'check-' + li.dataset.c;
+    box.type = 'checkbox'; box.setAttribute('aria-labelledby', body.id);
+    box.checked = !!state.checks[li.dataset.c];
+    box.addEventListener('change', function () {
+      if (box.checked) state.checks[li.dataset.c] = 1; else delete state.checks[li.dataset.c];
+      save(); count();
+    });
+    li.appendChild(box); li.appendChild(body);
+  });
+  $('#checklist').addEventListener('submit', function (e) { e.preventDefault(); });
+  $('#check-reset').addEventListener('click', function () {
+    state = { checks: {} };
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    items.forEach(function (li) { $('input', li).checked = false; });
+    count();
+  });
+  $('#check-foot').hidden = false;
+  count();
+
+  /* ---- contents ---- */
+  var toc = $('.toc details'), wide = matchMedia('(min-width:1000px)');
+  function fit() { toc.open = wide.matches; }
+  fit(); wide.addEventListener('change', fit);
+  $$('.toc a').forEach(function (a) { a.addEventListener('click', function () { if (!wide.matches) toc.open = false; }); });
+  if ('IntersectionObserver' in window) {
+    var links = {}; $$('.toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting || !links[e.target.id]) return;
+        $$('.toc a[aria-current]').forEach(function (a) { a.removeAttribute('aria-current'); });
+        links[e.target.id].setAttribute('aria-current', 'true');
+      });
+    }, { rootMargin: '-15% 0px -75% 0px' });
+    $$('main>section').forEach(function (s) { io.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>
